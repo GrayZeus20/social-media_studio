@@ -2,6 +2,12 @@
 
 Dashboard web lokal berbasis **FastAPI + Playwright + FFmpeg + Gemini Vision** untuk mengelola dan mendistribusikan konten (video, gambar tunggal, maupun carousel) ke banyak akun media sosial dan Story/Status sekaligus — berjalan 100% di mesin lokal tanpa biaya langganan SaaS.
 
+![Social Media Studio — Desktop & Mobile Showcase](showcase/image_1_device_3d/social_media_studio_device_3d_landscape.png)
+
+## Preview Studio
+
+![Social Media Studio — Dark Studio Preview](showcase/image_3_studio/social_media_studio_studio_landscape.jpg)
+
 ## Fitur Utama
 
 - **Multi-Account & Profil Chrome Terisolasi**: Mendukung **Facebook**, **Instagram Reels/Post**, **Threads**, **LinkedIn**, **YouTube Shorts**, **TikTok**, **Status Facebook**, **Status Instagram**, dan **Status WhatsApp**. Setiap akun tambahan mendapat direktori profil Chrome terpisah.
@@ -21,8 +27,8 @@ Dashboard web lokal berbasis **FastAPI + Playwright + FFmpeg + Gemini Vision** u
 ## Instalasi
 
 ```bash
-git clone <url-repo-anda>
-cd social-media-automation
+git clone https://github.com/GrayZeus20/social-media_studio.git
+cd social-media_studio
 
 python -m venv .venv
 # Windows:
@@ -54,3 +60,12 @@ Semua data sensitif lokal (`browser_profile/`, `browser_profiles/`, `config/acco
 ## Disclaimer
 
 Proyek ini dibuat untuk **kebutuhan pribadi dan edukasi** (*personal & educational use*). Penggunaan automasi browser tunduk pada syarat & ketentuan masing-masing platform media sosial. Gunakan secara wajar dan bertanggung jawab.
+
+## Author & Collaboration
+
+Dibangun oleh **Moh. Dandi January** ([@GrayZeus20](https://github.com/GrayZeus20)).  
+Tertarik dengan custom setup, penambahan platform, atau kolaborasi pengembangan? Silakan buka **Issue** di repositori ini atau hubungi langsung melalui profil GitHub.
+
+## License
+
+Dirilis di bawah lisensi [MIT License](LICENSE).
