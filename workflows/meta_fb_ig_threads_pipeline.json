@@ -1,0 +1,269 @@
+{
+  "name": "Meta Multi-Upload Pipeline (Manual Login Session: FB + IG + Threads)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "={{ $env.N8N_WATCH_DIR || './inbox' }}",
+        "events": ["add"],
+        "options": {
+          "binaryData": false
+        }
+      },
+      "name": "Watch Inbox Folder",
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [80, 340],
+      "id": "watch-inbox"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Filter hanya file video dan siapkan draft caption + Base64 job payload\nconst filePath = $input.first().json.path || $input.first().json.name || '';\nconst fileName = filePath.split('/').pop().split('\\\\').pop();\nconst ext = (fileName.substring(fileName.lastIndexOf('.')) || '').toLowerCase();\nconst videoExtensions = ['.mp4', '.mov', '.mkv', '.webm'];\n\nif (!videoExtensions.includes(ext)) {\n  return [];\n}\n\nconst titleBase = fileName.replace(/\\.[^.]+$/, '').replace(/[_-]/g, ' ').trim();\nconst cleanTag = titleBase.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().substring(0, 18);\n\nconst fbCaption = `🎬 ${titleBase}\\n\\nSimak video lengkapnya di sini! Tulis pendapat kamu di kolom komentar ya 👇\\n\\n#video #konten #${cleanTag}`;\nconst igCaption = `${titleBase} 🔥\\n\\nSave dulu biar gak lupa! Drop pertanyaan di komentar 👇\\n.\\n.\\n#reels #instagramreels #${cleanTag}`;\nconst threadsCaption = `Baru upload video tentang ${titleBase}. Menurut kalian gimana? 👇`;\n\nconst jobPayload = {\n  video: filePath,\n  fb_caption: fbCaption,\n  ig_caption: igCaption,\n  threads_caption: threadsCaption,\n  platforms: 'facebook,instagram,threads'\n};\nconst jobB64 = Buffer.from(JSON.stringify(jobPayload), 'utf-8').toString('base64');\n\nreturn [{\n  json: {\n    upload_id: `meta_${Date.now()}`,\n    file_path: filePath,\n    file_name: fileName,\n    title: titleBase,\n    fb_caption: fbCaption,\n    ig_caption: igCaption,\n    threads_caption: threadsCaption,\n    job_b64: jobB64,\n    status: 'pending_approval',\n    created_at: new Date().toISOString()\n  }\n}];"
+      },
+      "name": "Generate Meta Draft Captions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [300, 340],
+      "id": "generate-meta-captions"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🎬 *Video Baru Siap Upload (Sesi Login Manual)*\n\n📁 File: `{{ $json.file_name }}`\n🆔 ID: `{{ $json.upload_id }}`\n\n📘 *Facebook:*\n`{{ $json.fb_caption }}`\n\n📸 *Instagram Reels:*\n`{{ $json.ig_caption }}`\n\n🧵 *Threads:*\n`{{ $json.threads_caption }}`\n\n⚡ Konfirmasi sebelum upload otomatis:",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "reply_markup": "={\"inline_keyboard\":[[{\"text\":\"✅ Setujui & Upload Semua\",\"callback_data\":\"approve_{{ $json.upload_id }}\"}],[{\"text\":\"✏️ Edit Caption\",\"callback_data\":\"edit_{{ $json.upload_id }}\"},{\"text\":\"❌ Batalkan\",\"callback_data\":\"cancel_{{ $json.upload_id }}\"}]]}"
+        }
+      },
+      "name": "Send Telegram Brief",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [520, 340],
+      "id": "send-telegram-brief",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {
+          "webhookSuffix": "meta-approval"
+        }
+      },
+      "name": "Wait for Approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [740, 340],
+      "id": "wait-approval",
+      "webhookId": "meta-video-approval"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gabungkan metadata awal dengan respon tombol Telegram\nconst original = $('Generate Meta Draft Captions').first().json;\nconst body = $input.first().json.body || $input.first().json;\nconst callbackData = body.callback_query?.data || body.data || '';\nconst action = callbackData.startsWith('approve') ? 'approve'\n             : callbackData.startsWith('edit') ? 'edit'\n             : 'cancel';\n\nreturn [{\n  json: {\n    ...original,\n    action: action\n  }\n}];"
+      },
+      "name": "Parse Approval Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 340],
+      "id": "parse-approval"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-approve",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1180, 340],
+      "id": "is-approved"
+    },
+    {
+      "parameters": {
+        "command": "=python scripts/upload_browser.py --job-b64 \"{{ $json.job_b64 }}\""
+      },
+      "name": "Upload via Browser Session (FB + IG + Threads)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [1420, 220],
+      "id": "upload-browser-session"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse JSON output from upload_browser.py\nconst raw = $input.first().json.stdout || '';\nconst marker = '===UPLOAD_RESULT_JSON===';\nlet parsed = { results: {} };\nif (raw.includes(marker)) {\n  try {\n    parsed = JSON.parse(raw.split(marker).pop().trim());\n  } catch (e) {\n    parsed = { error: 'Gagal parse output JSON: ' + e.message, raw };\n  }\n} else {\n  parsed = { error: 'Output tidak dikenali', raw };\n}\n\nconst res = parsed.results || {};\nconst icon = (s) => s === 'success' ? '✅' : s === 'skipped' ? '⚪' : '❌';\nconst lines = [];\nfor (const [plat, info] of Object.entries(res)) {\n  lines.push(`${icon(info.status)} *${plat.toUpperCase()}*: ${info.message}`);\n}\nconst summary = lines.length > 0 ? lines.join('\\n') : `❌ Error: ${parsed.error || 'Tidak diketahui'}`;\n\nreturn [{\n  json: {\n    video: parsed.video || $('Parse Approval Response').first().json.file_name,\n    summary,\n    results: res\n  }\n}];"
+      },
+      "name": "Parse Upload Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1660, 220],
+      "id": "parse-upload-report"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=📊 *Laporan Upload Selesai*\n\n🎬 Video: `{{ $json.video }}`\n\n{{ $json.summary }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notify Upload Report",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1900, 220],
+      "id": "notify-upload-report",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-edit",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "edit",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is Edit Requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1420, 460],
+      "id": "is-edit"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=✏️ *Edit Caption Diminta*\n\nVideo `{{ $json.file_name }}` ditunda. Silakan sesuaikan caption lalu jalankan ulang.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notify Edit Requested",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1660, 400],
+      "id": "notify-edit",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=❌ *Upload Dibatalkan*\n\nVideo `{{ $json.file_name }}` tidak jadi diunggah.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notify Cancelled",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1660, 540],
+      "id": "notify-cancelled",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Watch Inbox Folder": {
+      "main": [
+        [{"node": "Generate Meta Draft Captions", "type": "main", "index": 0}]
+      ]
+    },
+    "Generate Meta Draft Captions": {
+      "main": [
+        [{"node": "Send Telegram Brief", "type": "main", "index": 0}]
+      ]
+    },
+    "Send Telegram Brief": {
+      "main": [
+        [{"node": "Wait for Approval", "type": "main", "index": 0}]
+      ]
+    },
+    "Wait for Approval": {
+      "main": [
+        [{"node": "Parse Approval Response", "type": "main", "index": 0}]
+      ]
+    },
+    "Parse Approval Response": {
+      "main": [
+        [{"node": "Is Approved?", "type": "main", "index": 0}]
+      ]
+    },
+    "Is Approved?": {
+      "main": [
+        [{"node": "Upload via Browser Session (FB + IG + Threads)", "type": "main", "index": 0}],
+        [{"node": "Is Edit Requested?", "type": "main", "index": 0}]
+      ]
+    },
+    "Upload via Browser Session (FB + IG + Threads)": {
+      "main": [
+        [{"node": "Parse Upload Report", "type": "main", "index": 0}]
+      ]
+    },
+    "Parse Upload Report": {
+      "main": [
+        [{"node": "Notify Upload Report", "type": "main", "index": 0}]
+      ]
+    },
+    "Is Edit Requested?": {
+      "main": [
+        [{"node": "Notify Edit Requested", "type": "main", "index": 0}],
+        [{"node": "Notify Cancelled", "type": "main", "index": 0}]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "jarvis-meta-browser-session-v2",
+    "instanceId": "jarvis-social-media-automation"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "accounts": {
+    "facebook": {
+      "name": "Facebook Page",
+      "priority": true,
+      "connected": false,
+      "page_name": "Nama Halaman FB Anda",
+      "auth_type": "Meta Graph API (Page Token)",
+      "details": "Uploads video/Reels to Facebook Page via Graph API v21.0"
+    },
+    "instagram": {
+      "name": "Instagram Reels",
+      "priority": true,
+      "connected": false,
+      "username": "@akun_ig_anda",
+      "auth_type": "Instagram Graph API (Meta)",
+      "details": "Publishes to Instagram Reels via connected Business/Creator account"
+    },
+    "threads": {
+      "name": "Threads",
+      "priority": true,
+      "connected": false,
+      "username": "@akun_threads_anda",
+      "auth_type": "Threads API (Meta)",
+      "details": "Publishes video post with conversational caption to Threads"
+    }
+  },
+  "settings": {
+    "human_review_required": true,
+    "review_channel": "telegram",
+    "telegram_configured": false,
+    "cloudinary_configured": false,
+    "active_targets": ["facebook", "instagram", "threads"]
+  }
+}

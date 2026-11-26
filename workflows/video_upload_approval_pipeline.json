@@ -1,0 +1,284 @@
+{
+  "name": "Video Upload Approval Pipeline (Telegram + YouTube)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "={{ $env.N8N_WATCH_DIR || './inbox' }}",
+        "events": ["add"],
+        "options": {
+          "binaryData": false
+        }
+      },
+      "name": "Watch Inbox Folder",
+      "type": "n8n-nodes-base.localFileTrigger",
+      "typeVersion": 1,
+      "position": [100, 300],
+      "id": "watch-inbox"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract video metadata and filter non-video files\nconst filePath = $input.first().json.path || $input.first().json.name || '';\nconst fileName = filePath.split('/').pop().split('\\\\').pop();\nconst ext = (fileName.substring(fileName.lastIndexOf('.')) || '').toLowerCase();\nconst videoExtensions = ['.mp4', '.mov', '.avi', '.mkv', '.webm'];\n\nif (!videoExtensions.includes(ext)) {\n  // Skip non-video files (e.g. .txt, .gitkeep, .DS_Store)\n  return [];\n}\n\nconst titleBase = fileName.replace(/\\.[^.]+$/, '').replace(/[_-]/g, ' ');\n\n// Structured AI-ready caption draft\nconst draftCaption = `🎬 ${titleBase}\\n\\n📌 Deskripsi ringkas tentang video ini.\\n\\n💡 Poin utama:\\n• [Poin 1]\\n• [Poin 2]\\n• [Poin 3]\\n\\n🔖 Hashtag:\\n#shorts #konten #tech #${titleBase.replace(/\\s+/g, '').toLowerCase().substring(0, 15)}`;\n\nconst uploadId = `up_${Date.now()}`;\n\nreturn [{\n  json: {\n    upload_id: uploadId,\n    file_path: filePath,\n    file_name: fileName,\n    title: titleBase,\n    draft_caption: draftCaption,\n    status: 'pending_approval',\n    created_at: new Date().toISOString()\n  }\n}];"
+      },
+      "name": "Generate Draft Caption",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 300],
+      "id": "generate-caption"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🎬 *Video Baru Siap Diupload*\n\n📁 File: `{{ $json.file_name }}`\n🆔 ID: `{{ $json.upload_id }}`\n\n📝 *Draft Caption:*\n```\n{{ $json.draft_caption }}\n```\n\n⚡ Pilih aksi untuk melanjutkan:",
+        "additionalFields": {
+          "parse_mode": "Markdown",
+          "reply_markup": "={\"inline_keyboard\":[[{\"text\":\"✅ Setujui & Upload\",\"callback_data\":\"approve_{{ $json.upload_id }}\"},{\"text\":\"✏️ Edit Caption\",\"callback_data\":\"edit_{{ $json.upload_id }}\"}],[{\"text\":\"❌ Batalkan\",\"callback_data\":\"cancel_{{ $json.upload_id }}\"}]]}"
+        }
+      },
+      "name": "Send Telegram Brief",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [540, 300],
+      "id": "send-telegram-brief",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {
+          "webhookSuffix": "jarvis-approval"
+        }
+      },
+      "name": "Wait for Approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [760, 300],
+      "id": "wait-approval",
+      "webhookId": "jarvis-video-approval"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Safely merge initial metadata with Telegram webhook callback\nconst original = $('Generate Draft Caption').first().json;\nconst body = $input.first().json.body || $input.first().json;\nconst callbackData = body.callback_query?.data || body.data || '';\nconst uploadId = callbackData.replace(/^(approve|edit|cancel)_/, '') || original.upload_id;\nconst action = callbackData.startsWith('approve') ? 'approve' \n             : callbackData.startsWith('edit') ? 'edit'\n             : 'cancel';\n\nreturn [{\n  json: {\n    ...original,\n    action: action,\n    upload_id: uploadId,\n    confirmed_caption: original.draft_caption || ''\n  }\n}];"
+      },
+      "name": "Parse Approval Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [980, 300],
+      "id": "parse-approval"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-approve",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "approve",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1200, 300],
+      "id": "check-approval"
+    },
+    {
+      "parameters": {
+        "filePath": "={{ $json.file_path }}",
+        "dataPropertyName": "data"
+      },
+      "name": "Read Video Binary",
+      "type": "n8n-nodes-base.readBinaryFile",
+      "typeVersion": 1,
+      "position": [1420, 200],
+      "id": "read-video-binary"
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "upload",
+        "title": "={{ $json.title }}",
+        "description": "={{ $json.confirmed_caption || $json.draft_caption }}",
+        "categoryId": "22",
+        "privacyStatus": "private",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "options": {}
+      },
+      "name": "Upload to YouTube",
+      "type": "n8n-nodes-base.youTube",
+      "typeVersion": 1,
+      "position": [1640, 200],
+      "id": "upload-youtube",
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "youtube-oauth2-credentials",
+          "name": "YouTube Channel"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=✅ *Upload Berhasil!*\n\n🎬 Video: `{{ $json.title }}`\n🔗 YouTube ID: `{{ $node['Upload to YouTube'].json.id }}`\n\nStatus: *Private* (Aman untuk direview sebelum publikasi).",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notify Success",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1860, 200],
+      "id": "notify-success",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-edit",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "edit",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is Edit Requested?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1420, 420],
+      "id": "check-edit"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=✏️ *Edit Caption Diminta*\n\nVideo: `{{ $json.file_name }}`\n\nSilakan edit deskripsi file atau jalankan perintah brief ulang. Upload saat ini ditunda.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notify Edit Requested",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1640, 370],
+      "id": "notify-edit",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=❌ *Upload Dibatalkan*\n\nVideo: `{{ $json.file_name }}` tidak diunggah ke YouTube sesuai permintaan Anda.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notify Cancelled",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [1640, 500],
+      "id": "notify-cancelled",
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials",
+          "name": "Jarvis Telegram Bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Watch Inbox Folder": {
+      "main": [
+        [{"node": "Generate Draft Caption", "type": "main", "index": 0}]
+      ]
+    },
+    "Generate Draft Caption": {
+      "main": [
+        [{"node": "Send Telegram Brief", "type": "main", "index": 0}]
+      ]
+    },
+    "Send Telegram Brief": {
+      "main": [
+        [{"node": "Wait for Approval", "type": "main", "index": 0}]
+      ]
+    },
+    "Wait for Approval": {
+      "main": [
+        [{"node": "Parse Approval Response", "type": "main", "index": 0}]
+      ]
+    },
+    "Parse Approval Response": {
+      "main": [
+        [{"node": "Is Approved?", "type": "main", "index": 0}]
+      ]
+    },
+    "Is Approved?": {
+      "main": [
+        [{"node": "Read Video Binary", "type": "main", "index": 0}],
+        [{"node": "Is Edit Requested?", "type": "main", "index": 0}]
+      ]
+    },
+    "Read Video Binary": {
+      "main": [
+        [{"node": "Upload to YouTube", "type": "main", "index": 0}]
+      ]
+    },
+    "Upload to YouTube": {
+      "main": [
+        [{"node": "Notify Success", "type": "main", "index": 0}]
+      ]
+    },
+    "Is Edit Requested?": {
+      "main": [
+        [{"node": "Notify Edit Requested", "type": "main", "index": 0}],
+        [{"node": "Notify Cancelled", "type": "main", "index": 0}]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateId": "jarvis-video-upload-v3",
+    "instanceId": "jarvis-social-media-automation"
+  }
+}

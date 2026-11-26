@@ -1,0 +1,3669 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Social Media Studio — Multi-Account &amp; Bulk Upload</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F7F7F5;
+      --surface: #FFFFFF;
+      --surface-muted: #F4F4F5;
+      --border: #E4E4E7;
+      --border-strong: #D4D4D8;
+      --text: #18181B;
+      --text-secondary: #52525B;
+      --text-muted: #71717A;
+      --primary: #18181B;
+      --primary-hover: #27272A;
+      --primary-fg: #FAFAFA;
+      --ok-bg: #ECFDF5;
+      --ok-text: #065F46;
+      --ok-dot: #10B981;
+      --warn-bg: #FFFBEB;
+      --warn-text: #92400E;
+      --err-bg: #FEF2F2;
+      --err-text: #991B1B;
+      --err-border: #FECACA;
+      --radius: 8px;
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .brand { padding: 0 8px; }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+    .brand-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; padding: 8px 12px; border-radius: 6px; border: none;
+      background: transparent; color: var(--text-secondary);
+      font: inherit; font-size: 13px; font-weight: 500; text-align: left;
+      cursor: pointer; transition: background 0.15s, color 0.15s;
+    }
+    .nav-btn:hover { background: var(--surface-muted); color: var(--text); }
+    .nav-btn.active { background: var(--text); color: var(--primary-fg); }
+    .nav-btn .nav-left { display: flex; align-items: center; gap: 8px; }
+    .nav-count { font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0.75; }
+
+    .sidebar-footer {
+      margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .mini-status {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12px; color: var(--text-secondary); padding: 2px 8px; gap: 8px;
+    }
+    .mini-status-name {
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .status-mark-ok { color: var(--ok-text); font-weight: 700; font-size: 12px; }
+    .status-mark-no { color: #DC2626; font-weight: 700; font-size: 12px; }
+
+    .dot { width: 8px; height: 8px; border-radius: 999px; display: inline-block; background: var(--border-strong); flex-shrink: 0; }
+    .dot.ok { background: var(--ok-dot); }
+    .dot.warn { background: #F59E0B; }
+    .dot.err { background: #EF4444; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    .dot.pulse { background: #F59E0B; animation: pulseDot 1.2s ease-in-out infinite; }
+
+    /* Main Content */
+    .main { padding: 32px; max-width: 1280px; width: 100%; min-width: 0; }
+    .page-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; margin-bottom: 24px; flex-wrap: wrap;
+    }
+    .page-title { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+    .page-desc { font-size: 14px; color: var(--text-secondary); margin-top: 4px; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 8px 14px; border-radius: 6px; font: inherit; font-size: 13px;
+      font-weight: 500; cursor: pointer; border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s, color 0.15s; white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-outline { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-muted); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); }
+    .btn-ghost:hover:not(:disabled) { background: var(--surface-muted); color: var(--text); }
+    .btn-danger { background: transparent; color: var(--err-text); border-color: var(--err-border); }
+    .btn-danger:hover:not(:disabled) { background: var(--err-bg); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    /* Panels & Metrics */
+    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-xs); }
+    .panel-header {
+      padding: 16px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .panel-title { font-size: 15px; font-weight: 600; color: var(--text); }
+    .panel-body { padding: 24px; }
+
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; }
+    .metric-label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    .metric-value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; color: var(--text); }
+    .metric-sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+
+    .studio-grid { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+    .templates-grid { display: grid; grid-template-columns: 380px 1fr; gap: 24px; align-items: start; }
+
+    /* Dropzone & Video List */
+    .dropzone {
+      border: 1px dashed var(--border-strong); border-radius: 6px; padding: 16px;
+      text-align: center; background: var(--surface-muted); cursor: pointer;
+      transition: border-color 0.15s, background 0.15s; margin-bottom: 16px;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--text); background: #EFEFF1; }
+    .dropzone-title { font-size: 13px; font-weight: 500; color: var(--text); }
+    .dropzone-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    .video-list { display: flex; flex-direction: column; gap: 8px; }
+    .video-item {
+      border: 1px solid var(--border); border-radius: 6px; padding: 12px;
+      cursor: pointer; transition: border-color 0.15s, background 0.15s; background: var(--surface);
+    }
+    .video-item:hover { border-color: var(--border-strong); }
+    .video-item.selected { border-color: var(--text); background: var(--surface-muted); }
+    .video-name { font-size: 13px; font-weight: 500; color: var(--text); word-break: break-word; }
+    .video-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 6px; font-size: 12px; color: var(--text-muted);
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    }
+
+    .video-preview-wrap {
+      margin-bottom: 16px; background: #18181B; border-radius: 6px;
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .video-preview-wrap video {
+      display: block; width: 100%; max-height: 240px; object-fit: contain; background: #18181B;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 500;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-err { background: var(--err-bg); color: var(--err-text); }
+    .badge-muted { background: var(--surface-muted); color: var(--text-secondary); }
+
+    /* Forms */
+    .form-group { margin-bottom: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 6px; gap: 8px;
+    }
+    .char-count { font-family: var(--font-mono); font-size: 11px; font-weight: 400; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .input, .select, .textarea {
+      width: 100%; border: 1px solid var(--border-strong); border-radius: 6px;
+      padding: 8px 12px; font: inherit; font-size: 13px; color: var(--text);
+      background: var(--surface); outline: none; transition: border-color 0.15s;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color: var(--text); }
+    .textarea { resize: vertical; min-height: 96px; line-height: 1.55; }
+
+    /* Account Selection Chips in Studio */
+    .account-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .acc-chip {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border: 1px solid var(--border-strong); border-radius: 6px;
+      font-size: 13px; font-weight: 500; user-select: none; background: var(--surface);
+      cursor: pointer; transition: border-color 0.15s, background 0.15s;
+    }
+    .acc-chip.connected { border-color: var(--border-strong); background: var(--surface); color: var(--text-secondary); }
+    .acc-chip.connected:hover { border-color: var(--text-muted); color: var(--text); }
+    .acc-chip.connected.checked { border-color: #10B981; background: #ECFDF5; color: #065F46; }
+    .acc-chip.disconnected {
+      border-color: var(--border); background: var(--surface-muted);
+      color: var(--text-muted); cursor: not-allowed; opacity: 0.72;
+    }
+    .acc-chip input { accent-color: var(--text); width: 14px; height: 14px; }
+
+    /* Dynamic Per-Account Caption Blocks */
+    .dynamic-captions-list { display: flex; flex-direction: column; gap: 16px; }
+    .caption-account-block {
+      border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px;
+      background: var(--bg);
+    }
+
+    .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+    /* Accounts Management Rows */
+    .account-row {
+      display: grid; grid-template-columns: 150px 1fr 150px 210px;
+      gap: 14px; align-items: center; padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+    .account-row:last-child { border-bottom: none; }
+
+    .add-account-bar {
+      display: grid; grid-template-columns: 200px 1fr auto; gap: 12px; align-items: end;
+    }
+
+    /* Templates */
+    .template-preview {
+      font-size: 12px; color: var(--text-secondary); white-space: pre-wrap;
+      background: var(--surface-muted); padding: 10px 12px; border-radius: 6px;
+      font-family: var(--font-mono); max-height: 120px; overflow: auto;
+    }
+
+    /* Progress Bar & Status */
+    .progress-track {
+      width: 100%; height: 10px; background: var(--surface-muted);
+      border: 1px solid var(--border); border-radius: 999px; overflow: hidden;
+    }
+    .progress-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.35s ease; width: 0%; }
+    .progress-fill.ok { background: var(--ok-dot); }
+    .progress-fill.err { background: #DC2626; }
+    .progress-fill.warn { background: #D97706; }
+
+    .live-stage-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .live-stage-text { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; color: var(--text); }
+    .steps-timeline {
+      margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px;
+      display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto;
+    }
+    .step-log-row {
+      display: grid; grid-template-columns: 76px 46px 1fr; gap: 10px;
+      align-items: center; font-size: 12px; color: var(--text-secondary);
+    }
+
+    /* Job History */
+    .job-row { padding: 16px 24px; border-bottom: 1px solid var(--border); }
+    .job-row:last-child { border-bottom: none; }
+    .job-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .job-results { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .job-result-line { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .filter-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .empty-state { text-align: center; padding: 36px 24px; color: var(--text-muted); }
+    .empty-state-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+
+    .toast-wrap { position: fixed; bottom: 24px; right: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 999; }
+    .toast { background: var(--text); color: var(--primary-fg); padding: 10px 16px; border-radius: 6px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.14); max-width: 400px; }
+    .toast.err { background: #991B1B; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-word; }
+    .muted { color: var(--text-muted); font-size: 12px; }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+      .studio-grid, .templates-grid { grid-template-columns: 1fr; }
+      .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+      .account-row { grid-template-columns: 1fr; gap: 8px; }
+      .add-account-bar { grid-template-columns: 1fr; }
+    }
+
+    .nav-label-mobile { display: none; }
+
+    @media (max-width: 768px) {
+      html, body { overflow-x: hidden; }
+      .nav-label-desktop, .nav-label-mobile, .nav-btn .nav-count { display: none; }
+      .sidebar {
+        position: sticky; top: 0; z-index: 90;
+        padding: 12px 16px; gap: 0;
+        flex-direction: row; align-items: center; justify-content: space-between;
+        background: var(--surface); border-bottom: 1px solid var(--border);
+      }
+      .brand { padding: 0; }
+      .brand-title { font-size: 15px; }
+      .brand-sub { font-size: 11px; margin-top: 1px; }
+      /* Mobile Icon-Only Footer Navbar */
+      .nav-list {
+        position: fixed; bottom: 0; left: 0; right: 0; z-index: 120;
+        display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px;
+        background: var(--surface); border-top: 1px solid var(--border);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)) 8px;
+        box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
+      }
+      .nav-btn {
+        justify-content: center; align-items: center;
+        padding: 0; border-radius: 8px;
+        min-height: 44px; min-width: 0;
+      }
+      .nav-btn .nav-left {
+        justify-content: center; align-items: center; gap: 0;
+      }
+      .nav-btn svg {
+        width: 20px; height: 20px;
+      }
+      .main { padding: 16px 14px 78px 14px; }
+      .page-header { margin-bottom: 16px; gap: 10px; align-items: center; }
+      .page-header > div:first-child { flex: 1; min-width: 0; }
+      .page-title { font-size: 20px; line-height: 1.25; }
+      .page-desc { font-size: 12.5px; }
+      .header-actions { width: auto; flex-shrink: 0; }
+      .header-actions.filter-bar { width: 100%; }
+      .header-actions .select { width: 100%; max-width: 100% !important; min-height: 40px; }
+      /* Mobile Icon-Only Action Buttons */
+      .btn-mob-icon {
+        width: 40px !important; min-width: 40px !important; height: 40px !important;
+        padding: 0 !important; gap: 0 !important; flex: 0 0 auto !important;
+      }
+      .btn-mob-icon.btn-sm {
+        width: 36px !important; min-width: 36px !important; height: 36px !important;
+      }
+      .btn-mob-icon .btn-label { display: none !important; }
+      .btn-mob-icon svg { width: 17px; height: 17px; flex-shrink: 0; }
+      .metrics-grid { gap: 10px; margin-bottom: 16px; }
+      .metric-card { padding: 12px 14px; }
+      .metric-label { font-size: 11px; }
+      .metric-value { font-size: 20px; }
+      .metric-sub { font-size: 11px; }
+      .studio-grid, .templates-grid { gap: 16px; }
+      .panel-header { padding: 14px 16px; }
+      .panel-body { padding: 16px; }
+      .form-row { grid-template-columns: 1fr; gap: 12px; }
+      .account-row { padding: 14px 16px; }
+      .job-row { padding: 14px 16px; }
+      .step-log-row { grid-template-columns: 62px 38px 1fr; gap: 6px; font-size: 11px; }
+      .btn { min-height: 40px; }
+      .btn-sm { min-height: 34px; }
+      .toast-wrap { bottom: 68px; right: 14px; left: 14px; }
+      .toast { max-width: 100%; }
+      .cal-grid { min-width: 640px; }
+    }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .cal-dow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 4px 6px; }
+    .cal-cell { min-height: 92px; border: 1px solid var(--border); border-radius: 6px; padding: 6px; background: var(--surface); display: flex; flex-direction: column; gap: 4px; }
+    .cal-cell.other-month { background: var(--bg); opacity: 0.5; }
+    .cal-cell.today { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    .cal-day-num { font-size: 11px; font-weight: 600; font-family: var(--mono); color: var(--text-muted); display: flex; justify-content: space-between; }
+    .cal-cell.today .cal-day-num { color: var(--text); }
+    .cal-pill { font-size: 11px; padding: 3px 6px; border-radius: 4px; background: var(--bg); border: 1px solid var(--border); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .cal-pill.queue { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; }
+    .cal-pill.paused { opacity: 0.5; text-decoration: line-through; }
+    .cal-pill:hover { border-color: var(--text); }
+    .seg-group { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--bg); }
+    .seg-btn { border: none; background: transparent; padding: 5px 12px; font-size: 12px; font-weight: 500; color: var(--text-muted); cursor: pointer; }
+    .seg-btn.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">Social Media Studio</div>
+        <div class="brand-sub">Multi-Account &amp; Bulk Upload</div>
+      </div>
+
+      <nav class="nav-list" aria-label="Navigasi Utama">
+        <button class="nav-btn active" data-view="studio" title="Caption Studio" aria-label="Caption Studio">
+          <span class="nav-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span class="nav-label-desktop">Caption Studio</span><span class="nav-label-mobile">Studio</span>
+          </span>
+          <span class="nav-count" id="nav-video-count">0</span>
+        </button>
+        <button class="nav-btn" data-view="accounts" title="Manajemen Akun" aria-label="Manajemen Akun">
+          <span class="nav-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-label-desktop">Manajemen Akun</span><span class="nav-label-mobile">Akun</span>
+          </span>
+          <span class="nav-count" id="nav-acc-count">0/0</span>
+        </button>
+        <button class="nav-btn" data-view="templates" title="Template Caption" aria-label="Template Caption">
+          <span class="nav-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+            <span class="nav-label-desktop">Template Caption</span><span class="nav-label-mobile">Template</span>
+          </span>
+          <span class="nav-count" id="nav-tpl-count">0</span>
+        </button>
+        <button class="nav-btn" data-view="schedules" title="Jadwal Upload" aria-label="Jadwal Upload">
+          <span class="nav-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span class="nav-label-desktop">Jadwal Upload</span><span class="nav-label-mobile">Jadwal</span>
+          </span>
+          <span class="nav-count" id="nav-sched-count">0</span>
+        </button>
+        <button class="nav-btn" data-view="status" title="Status Upload" aria-label="Status Upload">
+          <span class="nav-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <span class="nav-label-desktop">Status Upload</span><span class="nav-label-mobile">Status</span>
+          </span>
+          <span class="nav-count" id="nav-status-badge">Idle</span>
+        </button>
+        <button class="nav-btn" data-view="history" title="History Upload" aria-label="History Upload">
+          <span class="nav-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="nav-label-desktop">History Upload</span><span class="nav-label-mobile">History</span>
+          </span>
+          <span class="nav-count" id="nav-job-count">0</span>
+        </button>
+      </nav>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main">
+
+      <!-- VIEW 1: CAPTION STUDIO -->
+      <section class="view active" id="view-studio">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Caption Studio &amp; Bulk Upload</h1>
+            <p class="page-desc">Centang akun yang terhubung (✓) untuk mengatur caption unik per akun dan upload serentak.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline btn-mob-icon" id="btn-refresh-videos" title="Muat Ulang Inbox" aria-label="Muat Ulang Inbox">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="btn-label">Muat Ulang Inbox</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">Akun Terhubung</div>
+            <div class="metric-value" id="stat-connected">0 / 0</div>
+            <div class="metric-sub">Siap untuk bulk upload</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Media di Inbox</div>
+            <div class="metric-value" id="stat-videos">0</div>
+            <div class="metric-sub" id="stat-published-sub">0 di arsip published/</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Template Tersimpan</div>
+            <div class="metric-value" id="stat-templates">0</div>
+            <div class="metric-sub">Format caption siap pakai</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Total History Upload</div>
+            <div class="metric-value" id="stat-jobs">0</div>
+            <div class="metric-sub" id="stat-last-job">Belum ada aktivitas</div>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <!-- Left Column: Media Inbox (Video + Gambar) -->
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Inbox Media</h2>
+              <span class="muted mono" id="inbox-count-label">0 file</span>
+            </div>
+            <div class="panel-body" style="padding: 16px;">
+              <div class="dropzone" id="video-dropzone">
+                <div class="dropzone-title">Klik atau tarik video / gambar / carousel ke sini</div>
+                <div class="dropzone-sub">1 Video (.mp4/.mov) • 1 Gambar • atau 2–10 Gambar (Carousel)</div>
+                <input type="file" id="video-file-input" accept=".mp4,.mov,.mkv,.webm,.jpg,.jpeg,.png,.webp" multiple hidden />
+              </div>
+              <div class="video-list" id="video-list"></div>
+            </div>
+          </div>
+
+          <!-- Right Column: Dynamic Per-Account Caption Editor -->
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title" id="editor-filename">Pilih atau Upload Video</h2>
+                <div class="muted" id="editor-subtitle">Pilih video di sisi kiri untuk preview dan mengatur caption per akun.</div>
+              </div>
+              <div class="header-actions" id="editor-top-actions" style="display:none;">
+                <button class="btn btn-danger btn-sm btn-mob-icon" id="btn-delete-video" title="Hapus" aria-label="Hapus">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                  <span class="btn-label">Hapus</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="panel-body" id="editor-empty">
+              <div class="empty-state">
+                <div class="empty-state-title">Belum ada video dipilih</div>
+                <p>Upload video melalui panel Inbox di sebelah kiri atau taruh file <span class="mono">.mp4</span> di folder <span class="mono">inbox/</span>.</p>
+              </div>
+            </div>
+
+            <div class="panel-body" id="editor-form" style="display:none;">
+              <div class="video-preview-wrap">
+                <video id="video-preview" controls preload="metadata"></video>
+                <img id="image-preview" alt="Preview gambar" style="display:none; width:100%; max-height:260px; object-fit:contain; background:#18181B;" />
+                <div id="carousel-nav" style="display:none; align-items:center; justify-content:space-between; padding:8px 12px; background:#27272A; color:#FAFAFA; font-size:12px;">
+                  <button class="btn btn-sm" id="btn-slide-prev" type="button" style="background:#3F3F46; color:#FAFAFA;">← Prev</button>
+                  <span class="mono" id="carousel-slide-label">Slide 1 / 1</span>
+                  <button class="btn btn-sm" id="btn-slide-next" type="button" style="background:#3F3F46; color:#FAFAFA;">Next →</button>
+                </div>
+              </div>
+              <div id="image-platform-note" class="muted" style="display:none; margin-bottom:12px; padding:8px 12px; background:var(--warn-bg); color:var(--warn-text); border-radius:6px;">
+                Mode Gambar aktif: Facebook, Instagram, Threads, LinkedIn, Status Facebook, Status Instagram, dan Status WhatsApp mendukung gambar. YouTube Shorts &amp; TikTok Web otomatis dilewati karena khusus video.
+              </div>
+
+              <!-- Draft Generator & Template Bar -->
+              <div class="form-row" style="margin-bottom: 12px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="cap-topic">Topik / Judul Konten</label>
+                  <input class="input" id="cap-topic" placeholder="Misal: Highlight Valorant Ace" />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="cap-tone">
+                    <span>AI Caption (Gemini Vision)</span>
+                    <label style="display:inline-flex; align-items:center; gap:5px; font-weight:500; cursor:pointer; color:var(--text);">
+                      <input type="checkbox" id="studio-ai-toggle" /> Aktifkan AI
+                    </label>
+                  </label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <select class="select" id="cap-tone" style="flex:1; min-width:160px;">
+                      <option value="santai">Santai &amp; Natural</option>
+                      <option value="profesional">Profesional &amp; Ringkas</option>
+                      <option value="edukatif">Edukatif &amp; To-the-Point</option>
+                      <option value="singkat">Singkat &amp; Minimalis</option>
+                      <option value="hook">Hook Halus &amp; Interaktif</option>
+                    </select>
+                    <button class="btn btn-outline" id="btn-generate-cap" type="button">Buat Draft AI</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row" style="margin-bottom: 16px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="cap-hashtags">Hashtag Tambahan (opsional)</label>
+                  <input class="input" id="cap-hashtags" placeholder="valorant, gaming, tips" />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label class="form-label" for="cap-template-select">Terapkan Template ke Akun Dicentang</label>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <select class="select" id="cap-template-select" style="flex:1; min-width:160px;">
+                      <option value="">-- Pilih template tersimpan --</option>
+                    </select>
+                    <button class="btn btn-outline" id="btn-apply-template" type="button">Terapkan</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom: 14px;">
+                <label class="form-label" for="cap-custom-prompt">Prompt / Arahan Konten untuk AI (opsional)</label>
+                <textarea class="textarea" id="cap-custom-prompt" style="min-height: 68px;" placeholder="Ceritakan ke AI postingan ini tentang apa atau poin apa yang ingin ditonjolkan. Contoh: Ceritakan update tampilan mobile dashboard lokal ini tanpa biaya langganan, nada santai saja..."></textarea>
+              </div>
+
+              <div class="divider"></div>
+
+              <!-- Target Accounts Selector -->
+              <div class="form-group">
+                <label class="form-label">
+                  <span>Pilih Akun Target (Bulk Upload)</span>
+                  <span class="muted">Centang akun yang ingin dituju</span>
+                </label>
+                <div class="account-chips" id="studio-account-chips"></div>
+              </div>
+
+              <!-- Dynamic Per-Account Caption Boxes (ONLY connected & checked accounts appear here!) -->
+              <div class="form-group">
+                <label class="form-label">
+                  <span>Caption Per Akun Terpilih</span>
+                  <span class="muted" id="checked-accounts-count">0 akun dipilih</span>
+                </label>
+                <div class="dynamic-captions-list" id="dynamic-captions-container"></div>
+              </div>
+
+              <div class="divider"></div>
+
+              <!-- Action Bar (Strict One Primary Button Rule) -->
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-outline btn-mob-icon" id="btn-save-caption" type="button" title="Simpan Draft" aria-label="Simpan Draft">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                    <span class="btn-label">Simpan Draft</span>
+                  </button>
+                  <button class="btn btn-outline btn-mob-icon" id="btn-preview-post" type="button" title="Preview Post" aria-label="Preview Post">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span class="btn-label">Preview Post</span>
+                  </button>
+                  <button class="btn btn-outline btn-mob-icon" id="btn-dry-run" type="button" title="Tes Dry-Run (Tanpa Post)" aria-label="Tes Dry-Run (Tanpa Post)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6"/><path d="M10 9V3"/><path d="M14 9V3"/><path d="M10 9l-5.5 9.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9"/></svg>
+                    <span class="btn-label">Tes Dry-Run (Tanpa Post)</span>
+                  </button>
+                </div>
+                <button class="btn btn-primary" id="btn-publish-live" type="button" style="flex:1; max-width:240px;">Publish ke Akun Terpilih</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: MANAJEMEN AKUN (MULTI-ACCOUNT + BULK + WA API) -->
+      <section class="view" id="view-accounts">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Manajemen Akun (Multi-Account)</h1>
+            <p class="page-desc">Tambahkan beberapa akun per platform (misal 2+ channel YouTube / TikTok) untuk bulk upload sekaligus.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline btn-mob-icon" id="btn-check-sessions" title="Cek Semua Sesi" aria-label="Cek Semua Sesi">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="btn-label">Cek Semua Sesi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Add Account Panel -->
+        <div class="panel" style="margin-bottom:24px;">
+          <div class="panel-header">
+            <h2 class="panel-title">Tambah Akun Medsos Baru</h2>
+            <span class="muted">Setiap akun tambahan otomatis mendapat profil Chrome terpisah</span>
+          </div>
+          <div class="panel-body">
+            <div class="add-account-bar">
+              <div>
+                <label class="form-label" for="new-acc-platform">Platform</label>
+                <select class="select" id="new-acc-platform">
+                  <option value="youtube">YouTube Shorts</option>
+                  <option value="tiktok">TikTok</option>
+                  <option value="linkedin">LinkedIn</option>
+                  <option value="instagram">Instagram Reels</option>
+                  <option value="facebook">Facebook</option>
+                  <option value="threads">Threads</option>
+                  <option value="fb_story">Status Facebook (Story)</option>
+                  <option value="ig_story">Status Instagram (Story)</option>
+                  <option value="wa_status">Status WhatsApp</option>
+                </select>
+              </div>
+              <div>
+                <label class="form-label" for="new-acc-label">Nama / Label Akun</label>
+                <input class="input" id="new-acc-label" placeholder="Contoh: YouTube Channel 2 (Gaming) / TikTok Bisnis" />
+              </div>
+              <button class="btn btn-primary" id="btn-add-account" type="button">+ Tambah Akun</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Login Session Banner (Zero-Terminal Flow) -->
+        <div class="panel" id="active-login-banner" style="display:none; margin-bottom:24px; border-color:var(--text);">
+          <div class="panel-body" style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:16px 24px;">
+            <div>
+              <div style="font-weight:600; font-size:14px;" id="active-login-title">Jendela Chrome Login Terbuka</div>
+              <div class="muted" id="active-login-desc">Silakan login di jendela Chrome baru yang terbuka, lalu klik tombol di kanan untuk menyimpan sesi secara otomatis.</div>
+            </div>
+            <button class="btn btn-primary" id="btn-finish-active-login" type="button">Selesai Login &amp; Simpan</button>
+          </div>
+        </div>
+
+        <!-- Registered Accounts List -->
+        <div class="panel" style="margin-bottom:24px;">
+          <div class="panel-header">
+            <h2 class="panel-title">Daftar Semua Akun Terdaftar</h2>
+            <span class="muted" id="accounts-summary-text">0 terhubung</span>
+          </div>
+          <div id="accounts-list"></div>
+        </div>
+
+        <!-- WhatsApp API & Auto-Archive Settings -->
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Notifikasi WhatsApp Instan &amp; Auto-Archive</h2>
+            <span class="muted">Kirim laporan selesai upload langsung ke WA tanpa buka browser</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="wa-number">Nomor WhatsApp Tujuan</label>
+                <input class="input mono" id="wa-number" placeholder="0812xxxxxxxx" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="wa-mode">Metode Pengiriman WA</label>
+                <select class="select" id="wa-mode">
+                  <option value="fonnte">Fonnte API (Instan via Token — Tanpa Browser)</option>
+                  <option value="textmebot">TextMeBot API (Instan via API Key — Tanpa Browser)</option>
+                  <option value="callmebot">CallMeBot API (Gratis via API Key — Tanpa Browser)</option>
+                  <option value="whatsapp_web">WhatsApp Web (Via Sesi Chrome)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group" id="wa-fonnte-group">
+              <label class="form-label" for="wa-fonnte-token">
+                <span>Fonnte API Token</span>
+                <span class="muted">Ambil token di fonnte.com → Device → Token</span>
+              </label>
+              <input class="input mono" id="wa-fonnte-token" placeholder="Tempel Token Fonnte di sini..." />
+            </div>
+
+            <div class="form-group" id="wa-callmebot-group" style="display:none;">
+              <label class="form-label" for="wa-callmebot-key">
+                <span>CallMeBot / TextMeBot API Key</span>
+                <span class="muted">Tempel API Key dari CallMeBot atau TextMeBot</span>
+              </label>
+              <input class="input mono" id="wa-callmebot-key" placeholder="Tempel API Key di sini..." />
+            </div>
+
+            <div class="account-chips" style="margin-bottom:16px;">
+              <label class="acc-chip"><input type="checkbox" id="wa-enabled" checked /> Aktifkan Notifikasi WA</label>
+              <label class="acc-chip"><input type="checkbox" id="wa-notify-dryrun" /> Kirim juga saat Dry-Run</label>
+              <label class="acc-chip"><input type="checkbox" id="auto-archive-cb" checked /> Auto-Archive video ke published/</label>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btn-test-wa" type="button">Kirim Tes WA</button>
+                <button class="btn btn-ghost" id="btn-login-wa" type="button" style="display:none;">Login WhatsApp Web (QR)</button>
+              </div>
+              <button class="btn btn-primary" id="btn-save-notif" type="button">Simpan Pengaturan</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gemini Vision AI Caption Settings (#3) -->
+        <div class="panel" style="margin-top:24px;">
+          <div class="panel-header">
+            <h2 class="panel-title">AI Caption Generator (Gemini Vision)</h2>
+            <span class="badge badge-muted" id="ai-key-status-badge">Memeriksa...</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="ai-model">Model Gemini</label>
+                <select class="select" id="ai-model">
+                  <option value="gemini-2.5-flash">gemini-2.5-flash (Cepat &amp; Vision)</option>
+                  <option value="gemini-2.5-pro">gemini-2.5-pro (Kualitas Tertinggi)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="ai-api-key">
+                  <span>Gemini API Key (Opsional)</span>
+                  <span class="muted">Kosongkan untuk pakai key sistem</span>
+                </label>
+                <input class="input mono" type="password" id="ai-api-key" placeholder="AIza... (opsional jika key sistem aktif)" />
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <label class="acc-chip"><input type="checkbox" id="ai-enabled" checked /> Aktifkan AI Gemini Vision (analisis gambar &amp; frame video)</label>
+              <button class="btn btn-outline" id="btn-save-ai" type="button">Simpan Pengaturan AI</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Folder / Google Drive Auto-Sync (#2) -->
+        <div class="panel" style="margin-top:24px;">
+          <div class="panel-header">
+            <h2 class="panel-title">Auto-Sync Folder / Google Drive → Inbox</h2>
+            <span class="badge badge-muted" id="sync-status-badge">Nonaktif</span>
+          </div>
+          <div class="panel-body">
+            <p class="muted" style="margin-bottom:14px;">Taruh video/gambar dari HP ke folder Google Drive (Desktop) atau folder lokal pilihan — sistem otomatis memasukkannya ke Inbox dan (opsional) langsung ke Antrean Slot Harian.</p>
+            <div class="form-group">
+              <label class="form-label" for="sync-watch-folder">Path Folder Lokal / Google Drive</label>
+              <input class="input mono" id="sync-watch-folder" placeholder="Contoh: G:\My Drive\KontenSosmed atau D:\KontenMasuk" />
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="sync-action-mode">Mode File</label>
+                <select class="select" id="sync-action-mode">
+                  <option value="copy">Salin ke Inbox (file asli di Drive tetap aman)</option>
+                  <option value="move">Pindahkan ke Inbox (folder Drive tetap bersih)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sync-queue-id">Auto-Tambahkan ke Antrean Slot (Opsional)</label>
+                <select class="select" id="sync-queue-id">
+                  <option value="">-- Hanya masuk Inbox (tidak otomatis dijadwalkan) --</option>
+                </select>
+              </div>
+            </div>
+            <div id="sync-last-info" class="muted" style="margin-bottom:12px;">Belum pernah sinkronisasi.</div>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <label class="acc-chip"><input type="checkbox" id="sync-enabled" /> Aktifkan Auto-Sync (cek otomatis tiap 15 detik)</label>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btn-sync-now" type="button">Sinkronkan Sekarang</button>
+                <button class="btn btn-outline" id="btn-save-sync" type="button">Simpan Pengaturan Sync</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LAN/Tailscale Mobile Access + PIN Lock + Periodic Session Check + Anti-Double Story -->
+        <div class="panel" style="margin-top:24px;">
+          <div class="panel-header">
+            <h2 class="panel-title">Akses HP (LAN / Tailscale), PIN &amp; Kesehatan Sesi</h2>
+            <span class="muted" id="sec-session-summary">Cek sesi otomatis aktif</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-group">
+              <label class="form-label">URL Akses dari HP (Wi-Fi / Tailscale sama)</label>
+              <div id="sec-lan-urls" class="mono muted" style="padding:10px 12px; background:var(--surface-muted); border-radius:6px; word-break:break-all;">Memuat alamat LAN...</div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label" for="sec-pin-input">PIN Akses Dashboard (4–8 digit angka)</label>
+                <input class="input mono" id="sec-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Kosongkan jika tidak ingin ubah PIN" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="sec-session-hours">Auto-Refresh Status Sesi Berkala</label>
+                <select class="select" id="sec-session-hours">
+                  <option value="6">Setiap 6 jam (Rekomendasi)</option>
+                  <option value="12">Setiap 12 jam</option>
+                  <option value="24">Setiap 24 jam</option>
+                  <option value="0">Nonaktif (Cek manual saja)</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:16px;">
+              <label class="acc-chip"><input type="checkbox" id="sec-pin-enabled" /> Aktifkan Kunci PIN saat mengakses Dashboard</label>
+              <label class="acc-chip"><input type="checkbox" id="sec-dedupe-story" checked /> Cegah Double Status FB (otomatis skip FB Story jika IG Story aktif &amp; sinkron Meta)</label>
+            </div>
+            <button class="btn btn-outline" id="btn-save-security" type="button">Simpan Keamanan &amp; Sesi</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: TEMPLATE CAPTION (ACCOUNT-FILTERED) -->
+      <section class="view" id="view-templates">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Template Caption &amp; Hashtag</h1>
+            <p class="page-desc">Pilih akun di panel kiri untuk melihat &amp; membuat template khusus akun tersebut. Gunakan <span class="mono">{topic}</span> dan <span class="mono">{tag}</span>.</p>
+          </div>
+          <div class="header-actions filter-bar">
+            <select class="select" id="tpl-filter-name" style="min-width: 0; max-width: 260px;">
+              <option value="">Semua Nama Template</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="templates-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">Buat Template Baru</h2>
+            </div>
+            <div class="panel-body">
+              <div class="form-group">
+                <label class="form-label" for="tpl-account-id">Akun Terhubung</label>
+                <select class="select" id="tpl-account-id"></select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tpl-name">Nama Template</label>
+                <input class="input" id="tpl-name" placeholder="Contoh: Edukasi / Promo / Daily Story" />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="tpl-content">Format Caption</label>
+                <textarea class="textarea" id="tpl-content" style="min-height:150px;" placeholder="{topic}&#10;&#10;Tulis format caption untuk akun terpilih...&#10;&#10;#edukasi #{tag}"></textarea>
+              </div>
+              <button class="btn btn-primary" id="btn-create-template" style="width:100%;">Simpan Template</button>
+            </div>
+          </div>
+
+          <div id="templates-list"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4B: JADWAL UPLOAD (BULK + RECURRING + PER-ITEM ROUTING) -->
+      <section class="view" id="view-schedules">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Jadwal Upload &amp; Bulk Scheduler</h1>
+            <p class="page-desc">Atur jadwal sekali, setiap hari, atau hari tertentu. Setiap video/gambar bisa diarahkan ke akun dan jam berbeda dengan caption otomatis AI atau Template.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline btn-mob-icon" id="btn-refresh-schedules" title="Refresh Jadwal" aria-label="Refresh Jadwal">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="btn-label">Refresh Jadwal</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bulk Composer Panel -->
+        <div class="panel" style="margin-bottom:24px;">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Tambah / Bulk Jadwal Media</h2>
+              <div class="muted">Pilih mode: Per-File (beda akun/jam) atau Antrean Slot (1 file otomatis per hari/slot)</div>
+            </div>
+            <div class="seg-group" id="sched-composer-mode-tabs">
+              <button class="seg-btn active" type="button" data-mode="single">Per-File</button>
+              <button class="seg-btn" type="button" data-mode="queue">Antrean Slot Harian</button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="form-row" style="margin-bottom:16px; align-items:stretch;">
+              <div class="dropzone" id="sched-bulk-dropzone" style="margin-bottom:0; padding:18px 14px;">
+                <div class="dropzone-title">Klik atau tarik banyak Video / Gambar sekaligus</div>
+                <div class="dropzone-sub" id="sched-dropzone-sub">Setiap file masuk sebagai baris jadwal terpisah (bisa beda akun &amp; beda jam)</div>
+                <input type="file" id="sched-bulk-input" accept=".mp4,.mov,.mkv,.webm,.jpg,.jpeg,.png,.webp" multiple hidden />
+              </div>
+              <div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px; border:1px solid var(--border); border-radius:6px; padding:14px;">
+                <div>
+                  <label class="form-label" for="sched-inbox-select">Atau Tambah Media dari Inbox</label>
+                  <div style="display:flex; gap:8px;">
+                    <select class="select" id="sched-inbox-select">
+                      <option value="">-- Pilih file dari Inbox --</option>
+                    </select>
+                    <button class="btn btn-outline" id="btn-sched-add-inbox" type="button">+ Tambah</button>
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button class="btn btn-outline btn-sm" id="btn-sched-add-all-inbox" type="button">Masukkan Semua Media Inbox</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-sched-clear-drafts" type="button">Kosongkan Antrean Draft</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- MODE A: Per-File Bulk Composer -->
+            <div id="sched-mode-single-wrap">
+              <div style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:12px 14px; margin-bottom:16px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+                  <strong style="font-size:12px; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted);">Preset Cepat (Opsional — Terapkan ke Semua Baris)</strong>
+                  <button class="btn btn-outline btn-sm" id="btn-sched-apply-preset" type="button">Terapkan Preset ke Semua Baris</button>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+                  <div>
+                    <label class="form-label" for="preset-recurrence">Frekuensi</label>
+                    <select class="select" id="preset-recurrence">
+                      <option value="once">Sekali Saja (Tanggal &amp; Jam)</option>
+                      <option value="daily">Setiap Hari</option>
+                      <option value="weekly">Hari Tertentu</option>
+                    </select>
+                  </div>
+                  <div id="preset-once-wrap">
+                    <label class="form-label" for="preset-dt">Tanggal &amp; Jam Mulai</label>
+                    <input class="input mono" type="datetime-local" id="preset-dt" />
+                  </div>
+                  <div id="preset-time-wrap" style="display:none;">
+                    <label class="form-label" for="preset-time">Jam Upload</label>
+                    <input class="input mono" type="time" id="preset-time" value="09:00" />
+                  </div>
+                  <div>
+                    <label class="form-label" for="preset-caption-mode">Sumber Caption</label>
+                    <select class="select" id="preset-caption-mode">
+                      <option value="ai">Otomatis AI (Gemini Vision)</option>
+                      <option value="template">Pakai Template Caption</option>
+                      <option value="manual">Manual / Kosong</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="preset-days-wrap" style="display:none; margin-top:10px;">
+                  <label class="form-label">Pilih Hari Upload</label>
+                  <div class="account-chips" id="preset-days-chips">
+                    <label class="acc-chip"><input type="checkbox" value="0" checked /> Sen</label>
+                    <label class="acc-chip"><input type="checkbox" value="1" /> Sel</label>
+                    <label class="acc-chip"><input type="checkbox" value="2" checked /> Rab</label>
+                    <label class="acc-chip"><input type="checkbox" value="3" /> Kam</label>
+                    <label class="acc-chip"><input type="checkbox" value="4" checked /> Jum</label>
+                    <label class="acc-chip"><input type="checkbox" value="5" /> Sab</label>
+                    <label class="acc-chip"><input type="checkbox" value="6" /> Min</label>
+                  </div>
+                </div>
+              </div>
+
+              <div id="sched-draft-list" style="display:flex; flex-direction:column; gap:12px; margin-bottom:16px;"></div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <span class="muted" id="sched-draft-summary">0 file siap dijadwalkan</span>
+                <button class="btn btn-primary" id="btn-sched-save-bulk" type="button">Simpan Semua ke Jadwal</button>
+              </div>
+            </div>
+
+            <!-- MODE B: Content Queue Slot (1 file per day/slot until empty) -->
+            <div id="sched-mode-queue-wrap" style="display:none;">
+              <div style="background:var(--bg); border:1px solid var(--border); border-radius:6px; padding:14px; margin-bottom:14px;">
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end; margin-bottom:12px;">
+                  <div>
+                    <label class="form-label" for="queue-name">Nama Antrean Slot</label>
+                    <input class="input" id="queue-name" placeholder="Misal: Konten Harian 19:00" />
+                  </div>
+                  <div>
+                    <label class="form-label" for="queue-recurrence">Slot Waktu</label>
+                    <select class="select" id="queue-recurrence">
+                      <option value="daily">Setiap Hari (1 file/hari)</option>
+                      <option value="weekly">Hari Tertentu (1 file/slot)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="queue-time">Jam Tayang</label>
+                    <input class="input mono" type="time" id="queue-time" value="19:00" />
+                  </div>
+                  <div>
+                    <label class="form-label" for="queue-caption-mode">Sumber Caption</label>
+                    <select class="select" id="queue-caption-mode">
+                      <option value="ai">Otomatis AI (Gemini Vision)</option>
+                      <option value="template">Pakai Template Caption</option>
+                      <option value="manual">Manual / Caption Studio</option>
+                    </select>
+                  </div>
+                </div>
+                <div id="queue-days-wrap" style="display:none; margin-bottom:12px;">
+                  <label class="form-label">Hari Tayang Slot</label>
+                  <div class="account-chips" id="queue-days-chips">
+                    <label class="acc-chip"><input type="checkbox" value="0" checked /> Sen</label>
+                    <label class="acc-chip"><input type="checkbox" value="1" /> Sel</label>
+                    <label class="acc-chip"><input type="checkbox" value="2" checked /> Rab</label>
+                    <label class="acc-chip"><input type="checkbox" value="3" /> Kam</label>
+                    <label class="acc-chip"><input type="checkbox" value="4" checked /> Jum</label>
+                    <label class="acc-chip"><input type="checkbox" value="5" /> Sab</label>
+                    <label class="acc-chip"><input type="checkbox" value="6" /> Min</label>
+                  </div>
+                </div>
+                <div>
+                  <label class="form-label">Target Akun untuk Slot Ini</label>
+                  <div class="account-chips" id="queue-account-chips"></div>
+                </div>
+              </div>
+
+              <div id="queue-files-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+                <span class="muted" id="queue-draft-summary">0 file dalam antrean slot</span>
+                <button class="btn btn-primary" id="btn-sched-save-queue" type="button">Simpan Antrean Slot</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Scheduled Queue + Calendar View -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">Daftar Antrean Terjadwal Aktif</h2>
+              <span class="muted mono" id="schedules-count-label">0 jadwal</span>
+            </div>
+            <div class="seg-group" id="sched-view-tabs">
+              <button class="seg-btn active" type="button" data-sview="list">Daftar (List)</button>
+              <button class="seg-btn" type="button" data-sview="calendar">Kalender (Bulanan)</button>
+            </div>
+          </div>
+          <div id="schedules-list"></div>
+          <div id="schedules-calendar-wrap" style="display:none; padding:16px 20px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px; flex-wrap:wrap;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <button class="btn btn-outline btn-sm" id="btn-cal-prev" type="button">←</button>
+                <strong id="cal-month-label" style="min-width:160px; text-align:center; font-size:14px;">-</strong>
+                <button class="btn btn-outline btn-sm" id="btn-cal-next" type="button">→</button>
+                <button class="btn btn-ghost btn-sm" id="btn-cal-today" type="button">Hari Ini</button>
+              </div>
+              <div class="muted" style="font-size:12px;">
+                <span class="badge badge-muted">Jadwal Biasa</span>
+                <span class="badge badge-ok" style="margin-left:4px;">Antrean Slot Harian</span>
+                <span style="margin-left:8px;">Klik item untuk edit</span>
+              </div>
+            </div>
+            <div class="cal-grid" id="schedules-calendar-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: STATUS UPLOAD (REAL-TIME) -->
+      <section class="view" id="view-status">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Status Upload Real-Time</h1>
+            <p class="page-desc">Pantau proses bulk upload yang sedang berjalan lengkap dengan progress bar dan tahapan live per akun.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline btn-mob-icon" id="btn-refresh-status" title="Refresh Status" aria-label="Refresh Status">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="btn-label">Refresh Status</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Proses Aktif / Terakhir</h2>
+            <span class="muted mono">Auto-update aktif</span>
+          </div>
+          <div class="panel-body" id="live-status-container"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: HISTORY UPLOAD -->
+      <section class="view" id="view-history">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">History &amp; Analitik Upload</h1>
+            <p class="page-desc">Pantau tingkat keberhasilan per akun, filter riwayat publish, dan kelola arsip media.</p>
+          </div>
+          <div class="header-actions" style="display:flex; gap:8px;">
+            <button class="btn btn-outline btn-mob-icon" id="btn-refresh-jobs" title="Refresh History" aria-label="Refresh History">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+              <span class="btn-label">Refresh</span>
+            </button>
+            <button class="btn btn-outline btn-mob-icon" id="btn-cleanup-logs" title="Bersihkan Screenshot Lama" aria-label="Bersihkan Screenshot Lama">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+              <span class="btn-label">Bersihkan Screenshot Lama</span>
+            </button>
+            <button class="btn btn-danger btn-mob-icon" id="btn-clear-history" title="Bersihkan History" aria-label="Bersihkan History">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              <span class="btn-label">Bersihkan History</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Analytics Summary Metrics (#3) -->
+        <div class="metrics-grid" style="margin-bottom:20px; grid-template-columns: repeat(3, minmax(0, 1fr));">
+          <div class="metric-card">
+            <div class="metric-label">Upload 7 Hari Terakhir</div>
+            <div class="metric-value" id="hist-stat-7d">0</div>
+            <div class="metric-sub" id="hist-stat-7d-sub">0 live • 0 dry-run</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Kesehatan Sesi Akun</div>
+            <div class="metric-value" id="hist-stat-warn" style="font-size:18px;">Stabil</div>
+            <div class="metric-sub" id="hist-stat-warn-sub">Belum ada error berulang</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Arsip Published</div>
+            <div class="metric-value" id="hist-stat-archived">0</div>
+            <div class="metric-sub">File di folder published/</div>
+          </div>
+        </div>
+
+        <!-- Per-Account Reliability Breakdown -->
+        <div class="panel" style="margin-bottom:20px;">
+          <div class="panel-header">
+            <h2 class="panel-title">Ringkasan Keberhasilan Per Akun</h2>
+            <span class="muted">Klik akun untuk memfilter riwayat di bawah</span>
+          </div>
+          <div class="panel-body" id="history-account-health" style="display:flex; gap:8px; flex-wrap:wrap; padding:14px 20px;"></div>
+        </div>
+
+        <div class="panel" style="margin-bottom:24px;">
+          <div class="panel-header" style="flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2 class="panel-title">Arsip Upload</h2>
+              <span class="muted mono" id="history-count-label">0 entri</span>
+            </div>
+            <div class="filter-bar" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input class="input" id="history-filter-search" placeholder="Cari nama file..." style="width:170px; padding:6px 10px; font-size:12px;" />
+              <select class="select" id="history-filter-account" style="width:auto; padding:6px 10px; font-size:12px;">
+                <option value="all">Semua Akun</option>
+              </select>
+              <select class="select" id="history-filter-mode" style="width:auto; padding:6px 10px; font-size:12px;">
+                <option value="all">Semua Mode</option>
+                <option value="live">Live Publish</option>
+                <option value="dry_run">Dry-Run</option>
+              </select>
+              <select class="select" id="history-filter-status" style="width:auto; padding:6px 10px; font-size:12px;">
+                <option value="all">Semua Status</option>
+                <option value="completed">Completed</option>
+                <option value="partial">Partial</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+          </div>
+          <div id="jobs-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Video Terarsip (folder published/)</h2>
+            <span class="muted mono" id="published-count-label">0 file</span>
+          </div>
+          <div id="published-list"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <!-- Post Preview Modal -->
+  <div id="preview-modal" role="dialog" aria-modal="true" style="display:none; position:fixed; inset:0; z-index:990; background:rgba(9,9,11,0.62); align-items:center; justify-content:center; padding:16px;">
+    <div style="background:var(--bg); border:1px solid var(--border); border-radius:10px; width:100%; max-width:900px; max-height:88vh; display:flex; flex-direction:column; overflow:hidden;">
+      <div style="padding:14px 18px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px;">
+        <div>
+          <div style="font-weight:600; font-size:15px;">Preview Post Per Platform</div>
+          <div class="muted">Cek hasil rasio (Original / 9:16 anti-potong) &amp; batas teks sebelum publish.</div>
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-close-preview" type="button">Tutup</button>
+      </div>
+      <div id="preview-modal-body" style="padding:16px; overflow-y:auto; display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px;"></div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" style="display:none; position:fixed; inset:0; z-index:995; background:rgba(9,9,11,0.58); align-items:center; justify-content:center; padding:16px;">
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; width:100%; max-width:420px; padding:20px; box-shadow:0 12px 32px rgba(0,0,0,0.18);">
+      <h3 id="confirm-modal-title" style="font-size:16px; font-weight:600; color:var(--text); margin-bottom:8px;">Konfirmasi</h3>
+      <p id="confirm-modal-msg" style="font-size:13.5px; color:var(--text-secondary); white-space:pre-wrap; line-height:1.5; margin-bottom:20px;"></p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-outline" id="confirm-modal-cancel" type="button">Batal</button>
+        <button class="btn" id="confirm-modal-ok" type="button">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIN Lock Overlay -->
+  <div id="pin-lock-overlay" style="display:none; position:fixed; inset:0; z-index:1000; background:var(--bg); align-items:center; justify-content:center; padding:20px;">
+    <div style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:24px; width:100%; max-width:340px;">
+      <h2 style="font-size:18px; font-weight:600; margin-bottom:6px;">Dashboard Terkunci</h2>
+      <p class="muted" style="margin-bottom:16px;">Masukkan PIN 4–8 digit untuk membuka Social Media Studio.</p>
+      <input class="input mono" id="pin-unlock-input" type="password" inputmode="numeric" maxlength="8" placeholder="Masukkan PIN..." style="margin-bottom:10px; text-align:center; font-size:18px; letter-spacing:0.2em;" />
+      <div id="pin-unlock-err" style="color:var(--err-text); font-size:12px; margin-bottom:10px; min-height:16px;"></div>
+      <button class="btn btn-primary" id="btn-unlock-pin" type="button" style="width:100%;">Buka Dashboard</button>
+    </div>
+  </div>
+
+  <script>
+    const PLATFORM_LABELS = {
+      facebook: 'Facebook',
+      instagram: 'Instagram Reels',
+      threads: 'Threads',
+      youtube: 'YouTube Shorts',
+      tiktok: 'TikTok',
+      linkedin: 'LinkedIn',
+      fb_story: 'Status Facebook',
+      ig_story: 'Status Instagram',
+      wa_status: 'Status WhatsApp',
+    };
+
+    const state = {
+      accounts: [],
+      notifications: {},
+      videos: [],
+      published: [],
+      templates: [],
+      schedules: [],
+      schedDrafts: [],
+      schedComposerMode: 'single', // 'single' | 'queue'
+      queueDraftFiles: [],
+      queueAccountIds: [],
+      schedViewMode: 'list', // 'list' | 'calendar'
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      editingScheduleId: null,
+      selectedTemplateAccountFilter: '',
+      selectedTemplateNameFilter: '',
+      aiEnabled: true,
+      activeJob: null,
+      jobs: [],
+      selectedVideo: null,
+      carouselSlideIndex: 0,
+      // Current editor state for selected video
+      checkedAccountIds: [],
+      accountCaptions: {},
+      activeLogin: null, // { type: 'account'|'wa', id, label }
+      pollTimer: null,
+    };
+
+    // ── Utilities ──────────────────────────────────────────────────────────
+    function toast(msg, isError = false) {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast' + (isError ? ' err' : '');
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 4000);
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function formatTimeOnly(iso) {
+      if (!iso) return '--:--:--';
+      return new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+
+    function pausePreviewPlayer() {
+      const player = document.getElementById('video-preview');
+      if (player && !player.paused) player.pause();
+    }
+
+    function switchView(viewName) {
+      if (viewName !== 'studio') pausePreviewPlayer();
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.view === viewName));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const target = document.getElementById(`view-${viewName}`);
+      if (target) target.classList.add('active');
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+
+    // ── Multi-Account Management ───────────────────────────────────────────
+    async function loadAccounts() {
+      const res = await api('/api/accounts');
+      state.accounts = res.accounts || [];
+      renderAccounts();
+      renderStudioAccountsAndCaptions();
+    }
+
+    function renderAccounts() {
+      const connectedCount = state.accounts.filter(a => a.connected).length;
+      const totalCount = state.accounts.length;
+      document.getElementById('nav-acc-count').textContent = `${connectedCount}/${totalCount}`;
+      document.getElementById('stat-connected').textContent = `${connectedCount} / ${totalCount}`;
+      document.getElementById('accounts-summary-text').textContent = `${connectedCount} terhubung dari ${totalCount} akun`;
+
+      renderTemplateAccountOptions();
+      renderSchedDraftList();
+      renderQueueDraftUI();
+      renderHistoryAccountOptions();
+
+      const list = document.getElementById('accounts-list');
+      if (!state.accounts.length) {
+        list.innerHTML = '<div class="empty-state">Belum ada akun terdaftar. Tambahkan akun baru di atas.</div>';
+        return;
+      }
+
+      list.innerHTML = state.accounts.map(a => {
+        const platLabel = PLATFORM_LABELS[a.platform] || a.platform;
+        const statusBadge = a.connected
+          ? '<span class="badge badge-ok">✓ Terhubung</span>'
+          : '<span class="badge badge-err">✕ Belum Terhubung</span>';
+        return `
+          <div class="account-row" data-id="${escapeHtml(a.id)}">
+            <div>
+              <span class="badge badge-muted">${escapeHtml(platLabel)}</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input class="input acc-label-input" value="${escapeHtml(a.label)}" placeholder="Label akun..." />
+              <button class="btn btn-outline btn-sm btn-mob-icon btn-save-acc" title="Simpan Label" aria-label="Simpan Label">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span class="btn-label">Simpan</span>
+              </button>
+            </div>
+            <div>${statusBadge}</div>
+            <div style="display:flex; gap:6px; justify-content:flex-end;">
+              <button class="btn btn-outline btn-sm btn-mob-icon btn-login-acc" title="Login Chrome" aria-label="Login Chrome">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                <span class="btn-label">Login Chrome</span>
+              </button>
+              <button class="btn btn-danger btn-sm btn-mob-icon btn-del-acc" title="Hapus Akun" aria-label="Hapus Akun">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                <span class="btn-label">Hapus</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.btn-save-acc').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const row = btn.closest('.account-row');
+          const id = row.dataset.id;
+          const label = row.querySelector('.acc-label-input').value.trim();
+          if (!label) return toast('Label akun tidak boleh kosong.', true);
+          try {
+            await api(`/api/accounts/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ label }),
+            });
+            await loadAccounts();
+            toast('Label akun diperbarui.');
+          } catch (e) { toast(e.message, true); }
+        });
+      });
+
+      list.querySelectorAll('.btn-login-acc').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const row = btn.closest('.account-row');
+          const id = row.dataset.id;
+          const lbl = row.querySelector('.acc-label-input').value || id;
+          btn.disabled = true;
+          try {
+            const res = await api(`/api/accounts/${encodeURIComponent(id)}/login`, { method: 'POST' });
+            showActiveLoginBanner({ type: 'account', id, label: lbl });
+            toast(res.message);
+          } catch (e) { toast(e.message, true); }
+          finally { btn.disabled = false; }
+        });
+      });
+
+      list.querySelectorAll('.btn-del-acc').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const row = btn.closest('.account-row');
+          const id = row.dataset.id;
+          const lbl = row.querySelector('.acc-label-input').value;
+          if (!(await confirmDialog({
+            title: 'Hapus Akun',
+            message: `Hapus akun "${lbl}" dari daftar?`,
+            confirmText: 'Ya, Hapus',
+            destructive: true,
+          }))) return;
+          try {
+            await api(`/api/accounts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            await loadAccounts();
+            toast(`Akun "${lbl}" dihapus.`);
+          } catch (e) { toast(e.message, true); }
+        });
+      });
+    }
+
+    document.getElementById('btn-add-account').addEventListener('click', async () => {
+      const platform = document.getElementById('new-acc-platform').value;
+      const label = document.getElementById('new-acc-label').value.trim();
+      if (!label) return toast('Isi nama/label akun terlebih dahulu.', true);
+      try {
+        await api('/api/accounts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ platform, label }),
+        });
+        document.getElementById('new-acc-label').value = '';
+        await loadAccounts();
+        toast(`Akun "${label}" ditambahkan! Klik "Login Chrome" pada akun tersebut untuk menghubungkan.`);
+      } catch (e) { toast(e.message, true); }
+    });
+
+    document.getElementById('btn-check-sessions').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa semua profil...';
+      try {
+        const res = await api('/api/accounts/check-sessions', { method: 'POST' });
+        state.accounts = res.accounts || [];
+        renderAccounts();
+        renderStudioAccountsAndCaptions();
+        if (res.errors && res.errors.length) {
+          toast(`Sebagian profil gagal dicek (pastikan Chrome login sudah ditutup): ${res.errors[0]}`, true);
+        } else {
+          toast('Status koneksi semua akun diperbarui.');
+        }
+      } catch (err) { toast(err.message, true); }
+      finally {
+        btn.disabled = false;
+        btn.textContent = 'Cek Semua Sesi';
+      }
+    });
+
+    // ── Gemini Vision AI Settings (#3) ─────────────────────────────────────
+    function syncStudioAiUI() {
+      const toggle = document.getElementById('studio-ai-toggle');
+      const genBtn = document.getElementById('btn-generate-cap');
+      const toneSel = document.getElementById('cap-tone');
+      const promptEl = document.getElementById('cap-custom-prompt');
+      if (toggle) toggle.checked = !!state.aiEnabled;
+      if (genBtn) {
+        genBtn.disabled = !state.aiEnabled;
+        genBtn.title = state.aiEnabled ? 'Buat caption otomatis dengan Gemini Vision AI' : 'Aktifkan AI Caption terlebih dahulu';
+      }
+      if (toneSel) toneSel.disabled = !state.aiEnabled;
+      if (promptEl) promptEl.disabled = !state.aiEnabled;
+    }
+
+    async function loadAISettings() {
+      const cfg = await api('/api/ai/settings');
+      state.aiEnabled = !!cfg.enabled;
+      document.getElementById('ai-enabled').checked = state.aiEnabled;
+      document.getElementById('ai-model').value = cfg.model || 'gemini-2.5-flash';
+      syncStudioAiUI();
+      const badge = document.getElementById('ai-key-status-badge');
+      if (cfg.has_custom_key) {
+        badge.className = 'badge badge-ok';
+        badge.textContent = `✓ Custom Key (${cfg.api_key_masked})`;
+      } else if (cfg.has_env_key) {
+        badge.className = 'badge badge-ok';
+        badge.textContent = '✓ GEMINI_API_KEY Sistem Aktif';
+      } else {
+        badge.className = 'badge badge-warn';
+        badge.textContent = 'Belum ada API Key (Fallback Template)';
+      }
+    }
+
+    document.getElementById('studio-ai-toggle').addEventListener('change', async (e) => {
+      state.aiEnabled = e.target.checked;
+      document.getElementById('ai-enabled').checked = state.aiEnabled;
+      syncStudioAiUI();
+      try {
+        await api('/api/ai/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: state.aiEnabled,
+            model: document.getElementById('ai-model').value || 'gemini-2.5-flash',
+            api_key: '',
+          }),
+        });
+        toast(state.aiEnabled ? 'AI Caption (Gemini Vision) diaktifkan.' : 'AI Caption dinonaktifkan — caption default kosong.');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('btn-save-ai').addEventListener('click', async () => {
+      try {
+        await api('/api/ai/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: document.getElementById('ai-enabled').checked,
+            model: document.getElementById('ai-model').value,
+            api_key: document.getElementById('ai-api-key').value.trim(),
+          }),
+        });
+        document.getElementById('ai-api-key').value = '';
+        await loadAISettings();
+        toast('Pengaturan AI Gemini Vision disimpan.');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    // ── WhatsApp Notifications & Auto-Archive ──────────────────────────────
+    function syncWaModeInputs() {
+      const mode = document.getElementById('wa-mode').value;
+      document.getElementById('wa-fonnte-group').style.display = mode === 'fonnte' ? 'block' : 'none';
+      document.getElementById('wa-callmebot-group').style.display = (mode === 'callmebot' || mode === 'textmebot') ? 'block' : 'none';
+      document.getElementById('btn-login-wa').style.display = mode === 'whatsapp_web' ? 'inline-flex' : 'none';
+    }
+
+    async function loadNotifications() {
+      state.notifications = await api('/api/notifications');
+      document.getElementById('wa-number').value = state.notifications.wa_number || '';
+      document.getElementById('wa-mode').value = state.notifications.wa_mode || 'fonnte';
+      document.getElementById('wa-fonnte-token').value = state.notifications.fonnte_token || '';
+      document.getElementById('wa-callmebot-key').value = state.notifications.callmebot_apikey || '';
+      document.getElementById('wa-enabled').checked = !!state.notifications.wa_enabled;
+      document.getElementById('wa-notify-dryrun').checked = !!state.notifications.notify_on_dry_run;
+      document.getElementById('auto-archive-cb').checked = state.notifications.auto_archive_published !== false;
+      syncWaModeInputs();
+    }
+
+    document.getElementById('wa-mode').addEventListener('change', syncWaModeInputs);
+
+    async function saveNotificationsConfig(silent = false) {
+      await api('/api/notifications', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          wa_enabled: document.getElementById('wa-enabled').checked,
+          wa_number: document.getElementById('wa-number').value.trim(),
+          wa_mode: document.getElementById('wa-mode').value,
+          fonnte_token: document.getElementById('wa-fonnte-token').value.trim(),
+          callmebot_apikey: document.getElementById('wa-callmebot-key').value.trim(),
+          notify_on_dry_run: document.getElementById('wa-notify-dryrun').checked,
+          auto_archive_published: document.getElementById('auto-archive-cb').checked,
+        }),
+      });
+      if (!silent) toast('Pengaturan notifikasi WA & Auto-Archive disimpan.');
+    }
+
+    document.getElementById('btn-save-notif').addEventListener('click', () => saveNotificationsConfig(false).catch(e => toast(e.message, true)));
+
+    function showActiveLoginBanner(info) {
+      state.activeLogin = info;
+      const banner = document.getElementById('active-login-banner');
+      if (!info) {
+        banner.style.display = 'none';
+        return;
+      }
+      document.getElementById('active-login-title').textContent = `Jendela Chrome Login Terbuka: ${info.label}`;
+      document.getElementById('active-login-desc').textContent =
+        `Silakan login ke ${info.label} di jendela Chrome baru yang terbuka. Setelah masuk ke beranda, klik tombol "Selesai Login & Simpan".`;
+      banner.style.display = 'block';
+      banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    document.getElementById('btn-finish-active-login').addEventListener('click', async (e) => {
+      if (!state.activeLogin) return;
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan & Memverifikasi...';
+      try {
+        if (state.activeLogin.type === 'wa') {
+          const res = await api('/api/notifications/login-wa/finish', { method: 'POST' });
+          toast(res.message);
+        } else {
+          const res = await api(`/api/accounts/${encodeURIComponent(state.activeLogin.id)}/login/finish`, { method: 'POST' });
+          state.accounts = res.accounts || state.accounts;
+          renderAccounts();
+          renderStudioAccountsAndCaptions();
+          toast(res.message, !res.connected);
+        }
+        showActiveLoginBanner(null);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Selesai Login & Simpan';
+      }
+    });
+
+    document.getElementById('btn-login-wa').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/notifications/login-wa', { method: 'POST' });
+        showActiveLoginBanner({ type: 'wa', id: 'whatsapp_web', label: 'WhatsApp Web (QR)' });
+        toast(res.message);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('btn-test-wa').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Mengirim...';
+      try {
+        await saveNotificationsConfig(true);
+        const res = await api('/api/notifications/test', { method: 'POST' });
+        toast(res.message || (res.ok ? 'Tes WA terkirim!' : 'Gagal kirim tes WA.'), !res.ok);
+      } catch (err) { toast(err.message, true); }
+      finally {
+        btn.disabled = false;
+        btn.textContent = 'Kirim Tes WA';
+      }
+    });
+
+    // ── Videos & Dynamic Per-Account Caption Studio ────────────────────────
+    async function loadVideos(keepSelected = true) {
+      const res = await api('/api/videos');
+      state.videos = res.videos || [];
+      document.getElementById('nav-video-count').textContent = state.videos.length;
+      document.getElementById('stat-videos').textContent = state.videos.length;
+      document.getElementById('inbox-count-label').textContent = `${state.videos.length} file`;
+
+      if (keepSelected && state.selectedVideo) {
+        if (!state.videos.find(v => v.filename === state.selectedVideo)) {
+          state.selectedVideo = state.videos[0]?.filename || null;
+        }
+      } else if (!state.selectedVideo && state.videos.length) {
+        state.selectedVideo = state.videos[0].filename;
+      }
+
+      renderVideoList();
+      renderEditor();
+      renderSchedInboxOptions();
+    }
+
+    function renderVideoList() {
+      const list = document.getElementById('video-list');
+      if (!state.videos.length) {
+        list.innerHTML = '<div class="empty-state" style="padding:24px 12px;"><div class="empty-state-title">Inbox kosong</div><div class="muted">Upload file video untuk mulai menyusun caption.</div></div>';
+        return;
+      }
+      list.innerHTML = state.videos.map(v => {
+        const status = v.caption?.status || 'draft';
+        const badgeClass = status === 'uploaded' ? 'badge-ok' : status === 'ready' || status === 'partial' ? 'badge-warn' : 'badge-muted';
+        const typeLabel = v.media_type === 'carousel'
+          ? `CAROUSEL (${v.slide_count || 2} slide)`
+          : (v.media_type === 'image' ? 'GAMBAR' : 'VIDEO');
+        return `
+          <div class="video-item ${v.filename === state.selectedVideo ? 'selected' : ''}" data-file="${escapeHtml(v.filename)}">
+            <div class="video-name">${escapeHtml(v.filename)}</div>
+            <div class="video-meta">
+              <span>${typeLabel} • ${v.size_mb} MB</span>
+              <span class="badge ${badgeClass}">${escapeHtml(status)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.video-item').forEach(el => {
+        el.addEventListener('click', () => {
+          state.selectedVideo = el.dataset.file;
+          state.carouselSlideIndex = 0;
+          renderVideoList();
+          renderEditor();
+        });
+      });
+    }
+
+    function charCounterLabel(platform, text) {
+      const len = (text || '').length;
+      if (platform === 'threads') return `${len} / 500 karakter`;
+      if (platform === 'youtube') {
+        const titleLen = ((text || '').split('\n')[0] || '').length;
+        return `Judul ${titleLen}/100 • Total ${len}`;
+      }
+      if (platform === 'instagram' || platform === 'tiktok') return `${len} / 2200 karakter`;
+      if (platform === 'linkedin') return `${len} / 3000 karakter`;
+      if (platform === 'fb_story' || platform === 'ig_story') return `${len} / 220 karakter`;
+      if (platform === 'wa_status') return `${len} / 700 karakter`;
+      return `${len} karakter`;
+    }
+
+    function renderStudioAccountsAndCaptions() {
+      const chipsEl = document.getElementById('studio-account-chips');
+      const capsEl = document.getElementById('dynamic-captions-container');
+      if (!chipsEl || !capsEl) return;
+
+      const curMedia = state.videos.find(v => v.filename === state.selectedVideo);
+      const isCurVideo = curMedia && curMedia.media_type === 'video';
+
+      const allowedIds = new Set(
+        state.accounts
+          .filter(a => a.connected && !(isCurVideo && a.platform === 'ig_story'))
+          .map(a => a.id)
+      );
+      state.checkedAccountIds = state.checkedAccountIds.filter(id => allowedIds.has(id));
+
+      if (!state.accounts.length) {
+        chipsEl.innerHTML = '<span class="muted">Belum ada akun. Tambahkan di Manajemen Akun.</span>';
+      } else {
+        chipsEl.innerHTML = state.accounts.map(a => {
+          const isConn = !!a.connected;
+          const isBlockedForVideo = isCurVideo && a.platform === 'ig_story';
+          const canSelect = isConn && !isBlockedForVideo;
+          const isChecked = canSelect && state.checkedAccountIds.includes(a.id);
+          const platLabel = PLATFORM_LABELS[a.platform] || a.platform;
+          const tip = isBlockedForVideo
+            ? 'Otomatis nonaktif untuk video (Status Instagram khusus gambar)'
+            : (isConn ? 'Terhubung — klik untuk pilih/batal' : 'Belum terhubung — login dulu di Manajemen Akun');
+          return `
+            <label class="acc-chip ${canSelect ? 'connected' : 'disconnected'} ${isChecked ? 'checked' : ''}" title="${escapeHtml(tip)}">
+              <input type="checkbox" class="studio-acc-cb" value="${escapeHtml(a.id)}" ${isChecked ? 'checked' : ''} ${canSelect ? '' : 'disabled'} />
+              ${isConn ? '' : '<span class="status-mark-no">✕</span>'}
+              <span>${escapeHtml(a.label)}</span>
+              <span class="muted" style="font-size:11px;">(${escapeHtml(isBlockedForVideo ? 'Khusus Gambar' : platLabel)})</span>
+            </label>
+          `;
+        }).join('');
+
+        chipsEl.querySelectorAll('.studio-acc-cb').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const id = cb.value;
+            if (cb.checked) {
+              if (!state.checkedAccountIds.includes(id)) state.checkedAccountIds.push(id);
+            } else {
+              state.checkedAccountIds = state.checkedAccountIds.filter(x => x !== id);
+            }
+            renderStudioAccountsAndCaptions();
+          });
+        });
+      }
+
+      // Render caption boxes ONLY for connected & checked accounts!
+      const activeAccounts = state.accounts.filter(a => a.connected && state.checkedAccountIds.includes(a.id));
+      document.getElementById('checked-accounts-count').textContent = `${activeAccounts.length} akun dipilih`;
+
+      if (!activeAccounts.length) {
+        capsEl.innerHTML = '<div class="empty-state" style="padding:20px; border:1px dashed var(--border-strong); border-radius:6px;"><div class="muted">Centang minimal 1 akun yang terhubung (✓) di atas untuk memunculkan kotak caption-nya.</div></div>';
+        return;
+      }
+
+      capsEl.innerHTML = activeAccounts.map(a => {
+        const val = state.accountCaptions[a.id] ?? '';
+        const platLabel = PLATFORM_LABELS[a.platform] || a.platform;
+        const placeholder = a.platform === 'youtube'
+          ? 'Baris 1 = Judul YouTube Shorts (maks 100 karakter), baris selanjutnya = Deskripsi...'
+          : a.platform === 'fb_story'
+            ? 'Teks overlay Story Facebook (opsional — kosongkan jika hanya ingin upload foto/video)...'
+            : a.platform === 'ig_story'
+              ? 'Catatan Story Instagram (opsional — khusus gambar .jpg/.png/.webp)...'
+              : a.platform === 'wa_status'
+                ? 'Keterangan / caption Status WhatsApp (opsional — mendukung foto, video, dan multi-slide)...'
+                : `Tulis caption khusus untuk ${a.label} (${platLabel})...`;
+        return `
+          <div class="caption-account-block">
+            <label class="form-label" for="cap-acc-${escapeHtml(a.id)}">
+              <span>
+                <strong>${escapeHtml(a.label)}</strong>
+                <span class="badge badge-muted" style="margin-left:6px;">${escapeHtml(platLabel)}</span>
+              </span>
+              <span class="char-count" id="cnt-acc-${escapeHtml(a.id)}">${escapeHtml(charCounterLabel(a.platform, val))}</span>
+            </label>
+            <textarea class="textarea dynamic-cap-ta" id="cap-acc-${escapeHtml(a.id)}" data-acc-id="${escapeHtml(a.id)}" data-platform="${escapeHtml(a.platform)}" placeholder="${escapeHtml(placeholder)}">${escapeHtml(val)}</textarea>
+          </div>
+        `;
+      }).join('');
+
+      capsEl.querySelectorAll('.dynamic-cap-ta').forEach(ta => {
+        ta.addEventListener('input', () => {
+          const aid = ta.dataset.accId;
+          const plat = ta.dataset.platform;
+          state.accountCaptions[aid] = ta.value;
+          const cnt = document.getElementById(`cnt-acc-${aid}`);
+          if (cnt) {
+            cnt.textContent = charCounterLabel(plat, ta.value);
+            const over = (plat === 'threads' && ta.value.length > 500) || (plat === 'youtube' && (ta.value.split('\n')[0] || '').length > 100);
+            cnt.style.color = over ? '#991B1B' : '';
+          }
+        });
+      });
+    }
+
+    function renderEditor() {
+      const video = state.videos.find(v => v.filename === state.selectedVideo);
+      const emptyEl = document.getElementById('editor-empty');
+      const formEl = document.getElementById('editor-form');
+      const topActions = document.getElementById('editor-top-actions');
+      const player = document.getElementById('video-preview');
+      const imgPreview = document.getElementById('image-preview');
+      const imgNote = document.getElementById('image-platform-note');
+
+      if (!video) {
+        document.getElementById('editor-filename').textContent = 'Pilih atau Upload Media';
+        document.getElementById('editor-subtitle').textContent = 'Pilih video atau gambar di sisi kiri untuk preview dan mengatur caption per akun.';
+        emptyEl.style.display = 'block';
+        formEl.style.display = 'none';
+        topActions.style.display = 'none';
+        pausePreviewPlayer();
+        player.removeAttribute('src');
+        player.load();
+        imgPreview.removeAttribute('src');
+        imgPreview.style.display = 'none';
+        imgNote.style.display = 'none';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      formEl.style.display = 'block';
+      topActions.style.display = 'flex';
+
+      const streamUrl = video.stream_url || `/api/videos/${encodeURIComponent(video.filename)}/stream`;
+      const isImage = video.media_type === 'image' || video.media_type === 'carousel';
+      const carouselNav = document.getElementById('carousel-nav');
+      if (isImage) {
+        pausePreviewPlayer();
+        player.style.display = 'none';
+        player.removeAttribute('src');
+        imgPreview.style.display = 'block';
+        const urls = video.stream_urls && video.stream_urls.length ? video.stream_urls : [streamUrl];
+        state.carouselSlideIndex = Math.min(state.carouselSlideIndex, urls.length - 1);
+        imgPreview.src = urls[state.carouselSlideIndex] || streamUrl;
+        imgNote.style.display = 'block';
+        if (video.media_type === 'carousel' && urls.length > 1) {
+          carouselNav.style.display = 'flex';
+          document.getElementById('carousel-slide-label').textContent = `Slide ${state.carouselSlideIndex + 1} / ${urls.length}`;
+        } else {
+          carouselNav.style.display = 'none';
+        }
+      } else {
+        imgPreview.style.display = 'none';
+        imgPreview.removeAttribute('src');
+        imgNote.style.display = 'none';
+        carouselNav.style.display = 'none';
+        player.style.display = 'block';
+        if (player.getAttribute('src') !== streamUrl) {
+          pausePreviewPlayer();
+          player.src = streamUrl;
+        }
+      }
+
+      const cap = video.caption || {};
+      document.getElementById('editor-filename').textContent = video.filename;
+      document.getElementById('editor-subtitle').textContent = `${video.size_mb} MB • Diperbarui ${formatDate(cap.updated_at || video.modified_at)}`;
+      document.getElementById('cap-topic').value = cap.topic || '';
+
+      const isVidFile = video.media_type === 'video';
+      const connectedIds = state.accounts
+        .filter(a => a.connected && !(isVidFile && a.platform === 'ig_story'))
+        .map(a => a.id);
+      const savedIds = Array.isArray(cap.selected_account_ids) ? cap.selected_account_ids.filter(id => connectedIds.includes(id)) : [];
+      state.checkedAccountIds = savedIds.length ? savedIds : connectedIds.slice();
+      state.accountCaptions = { ...(cap.account_captions || {}) };
+
+      renderStudioAccountsAndCaptions();
+    }
+
+    async function uploadFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const imgExts = ['.jpg', '.jpeg', '.png', '.webp'];
+      const allImages = files.every(f => imgExts.some(ext => f.name.toLowerCase().endsWith(ext)));
+      if (files.length >= 2 && allImages) {
+        const fd = new FormData();
+        files.forEach(f => fd.append('files', f));
+        toast(`Mengunggah ${files.length} gambar sebagai Carousel...`);
+        try {
+          const res = await api('/api/videos/upload-carousel', { method: 'POST', body: fd });
+          state.selectedVideo = res.filename;
+          state.carouselSlideIndex = 0;
+          await loadVideos(true);
+          toast(`Carousel (${res.slide_count} slide) siap diedit.`);
+        } catch (err) { toast(err.message, true); }
+        return;
+      }
+      if (files.length >= 2) {
+        const fd = new FormData();
+        files.forEach(f => fd.append('files', f));
+        toast(`Mengunggah ${files.length} file media ke inbox...`);
+        try {
+          const res = await api('/api/videos/upload-bulk', { method: 'POST', body: fd });
+          state.selectedVideo = res.filenames?.[0] || state.selectedVideo;
+          state.carouselSlideIndex = 0;
+          await loadVideos(true);
+          toast(`${res.filenames.length} file berhasil masuk ke Inbox.`);
+        } catch (err) { toast(err.message, true); }
+        return;
+      }
+      const file = files[0];
+      const fd = new FormData();
+      fd.append('file', file);
+      toast(`Mengunggah ${file.name} ke inbox...`);
+      try {
+        const res = await api('/api/videos/upload-file', { method: 'POST', body: fd });
+        state.selectedVideo = res.filename;
+        state.carouselSlideIndex = 0;
+        await loadVideos(true);
+        toast(`Media ${res.filename} siap diedit.`);
+      } catch (err) { toast(err.message, true); }
+    }
+
+    document.getElementById('btn-slide-prev').addEventListener('click', () => {
+      const video = state.videos.find(v => v.filename === state.selectedVideo);
+      if (!video || !video.stream_urls?.length) return;
+      state.carouselSlideIndex = (state.carouselSlideIndex - 1 + video.stream_urls.length) % video.stream_urls.length;
+      renderEditor();
+    });
+
+    document.getElementById('btn-slide-next').addEventListener('click', () => {
+      const video = state.videos.find(v => v.filename === state.selectedVideo);
+      if (!video || !video.stream_urls?.length) return;
+      state.carouselSlideIndex = (state.carouselSlideIndex + 1) % video.stream_urls.length;
+      renderEditor();
+    });
+
+    const dropzone = document.getElementById('video-dropzone');
+    const fileInput = document.getElementById('video-file-input');
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length) uploadFiles(fileInput.files);
+      fileInput.value = '';
+    });
+    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    dropzone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+    });
+
+    document.getElementById('btn-refresh-videos').addEventListener('click', () => loadVideos(true));
+
+    document.getElementById('btn-delete-video').addEventListener('click', async () => {
+      if (!state.selectedVideo) return;
+      if (!(await confirmDialog({
+        title: 'Hapus Media',
+        message: `Hapus media "${state.selectedVideo}" dari inbox?`,
+        confirmText: 'Ya, Hapus',
+        destructive: true,
+      }))) return;
+      try {
+        pausePreviewPlayer();
+        await api(`/api/videos/${encodeURIComponent(state.selectedVideo)}`, { method: 'DELETE' });
+        toast(`Video ${state.selectedVideo} dihapus.`);
+        state.selectedVideo = null;
+        await loadVideos(false);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('btn-generate-cap').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const topic = document.getElementById('cap-topic').value.trim();
+      const tone = document.getElementById('cap-tone').value;
+      const extra_hashtags = document.getElementById('cap-hashtags').value;
+      const custom_prompt = (document.getElementById('cap-custom-prompt')?.value || '').trim();
+      if (!topic && !custom_prompt) return toast('Isi Topik atau Prompt AI terlebih dahulu.', true);
+      if (!state.checkedAccountIds.length) return toast('Centang minimal 1 akun terhubung dulu.', true);
+      btn.disabled = true;
+      btn.textContent = 'Menganalisis AI...';
+      try {
+        const res = await api('/api/captions/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic,
+            tone,
+            extra_hashtags,
+            custom_prompt,
+            filename: state.selectedVideo || '',
+            use_ai: true,
+          }),
+        });
+        state.accounts.forEach(a => {
+          if (a.connected && state.checkedAccountIds.includes(a.id)) {
+            state.accountCaptions[a.id] = res[a.platform] || '';
+          }
+        });
+        renderStudioAccountsAndCaptions();
+        if (res.source === 'gemini-vision') {
+          toast(`Caption dibuat oleh Gemini Vision (${res.model}) berdasarkan visual media!`);
+        } else if (res.source === 'gemini-text') {
+          toast(`Caption dibuat oleh Gemini AI (${res.model})!`);
+        } else {
+          toast(res.warning ? res.warning : 'Draft caption diisi dari template cepat.', !!res.warning);
+        }
+      } catch (err) { toast(err.message, true); }
+      finally {
+        btn.disabled = false;
+        btn.textContent = 'Buat Draft AI';
+      }
+    });
+
+    document.getElementById('btn-apply-template').addEventListener('click', () => {
+      const tplId = document.getElementById('cap-template-select').value;
+      const tpl = state.templates.find(t => t.id === tplId);
+      if (!tpl) return toast('Pilih template terlebih dahulu.', true);
+      if (!state.checkedAccountIds.length) return toast('Centang minimal 1 akun terhubung dulu.', true);
+      const topic = document.getElementById('cap-topic').value.trim() || state.selectedVideo || 'Konten Baru';
+      const tag = topic.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 18) || 'konten';
+      const fill = s => (s || '').replaceAll('{topic}', topic).replaceAll('{tag}', tag);
+      let applied = 0;
+      state.accounts.forEach(a => {
+        if (!a.connected || !state.checkedAccountIds.includes(a.id)) return;
+        if (tpl.account_id) {
+          if (tpl.account_id === a.id && tpl.content) {
+            state.accountCaptions[a.id] = fill(tpl.content);
+            applied++;
+          }
+        } else if (tpl[a.platform]) {
+          state.accountCaptions[a.id] = fill(tpl[a.platform]);
+          applied++;
+        }
+      });
+      // If user chose an account-specific template whose account isn't checked, apply its content to all checked accounts
+      if (applied === 0 && tpl.content) {
+        state.accounts.forEach(a => {
+          if (a.connected && state.checkedAccountIds.includes(a.id)) {
+            state.accountCaptions[a.id] = fill(tpl.content);
+            applied++;
+          }
+        });
+      }
+      renderStudioAccountsAndCaptions();
+      toast(`Template "${tpl.name}" diterapkan ke ${applied} akun.`);
+    });
+
+    document.getElementById('btn-save-caption').addEventListener('click', async () => {
+      if (!state.selectedVideo) return;
+      try {
+        await api(`/api/captions/${encodeURIComponent(state.selectedVideo)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            topic: document.getElementById('cap-topic').value,
+            selected_account_ids: state.checkedAccountIds,
+            account_captions: state.accountCaptions,
+            status: 'ready',
+          }),
+        });
+        await loadVideos(true);
+        toast('Draft caption semua akun terpilih disimpan.');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    async function triggerPublish(dryRun) {
+      if (!state.selectedVideo) return;
+      pausePreviewPlayer();
+      if (!state.checkedAccountIds.length) return toast('Pilih minimal 1 akun yang terhubung (✓).', true);
+      const labels = state.accounts.filter(a => state.checkedAccountIds.includes(a.id)).map(a => a.label);
+      if (!dryRun && !(await confirmDialog({
+        title: 'Konfirmasi Publish',
+        message: `Publish "${state.selectedVideo}" sekarang ke ${labels.length} akun:\n• ${labels.join('\n• ')}`,
+        confirmText: 'Ya, Publish Sekarang',
+        destructive: false,
+      }))) return;
+
+      const dryBtn = document.getElementById('btn-dry-run');
+      const liveBtn = document.getElementById('btn-publish-live');
+      dryBtn.disabled = true;
+      liveBtn.disabled = true;
+      try {
+        await api('/api/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            filename: state.selectedVideo,
+            topic: document.getElementById('cap-topic').value,
+            selected_account_ids: state.checkedAccountIds,
+            account_captions: state.accountCaptions,
+            dry_run: dryRun,
+            headless: true,
+          }),
+        });
+        toast(dryRun ? 'Dry-run dimulai! Memantau di Status Upload...' : 'Bulk publish dimulai! Memantau di Status Upload...');
+        switchView('status');
+        await loadJobs();
+        startJobPolling();
+      } catch (err) { toast(err.message, true); }
+      finally {
+        dryBtn.disabled = false;
+        liveBtn.disabled = false;
+      }
+    }
+
+    document.getElementById('btn-dry-run').addEventListener('click', () => triggerPublish(true));
+    document.getElementById('btn-publish-live').addEventListener('click', () => triggerPublish(false));
+
+    // ── Bulk & Recurring Scheduler (Jadwal Upload) ─────────────────────────
+    const DAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+    function defaultLocalDateTime(offsetMinutes = 30) {
+      const d = new Date(Date.now() + offsetMinutes * 60000);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function renderSchedInboxOptions() {
+      const sel = document.getElementById('sched-inbox-select');
+      if (!sel) return;
+      sel.innerHTML = '<option value="">-- Pilih file dari Inbox --</option>' +
+        state.videos.map(v => `<option value="${escapeHtml(v.filename)}">${escapeHtml(v.filename)} (${v.size_mb} MB)</option>`).join('');
+    }
+
+    function addSchedDraft(filename) {
+      if (!filename) return;
+      if (state.schedComposerMode === 'queue') {
+        if (!state.queueDraftFiles.includes(filename)) {
+          state.queueDraftFiles.push(filename);
+        }
+        renderQueueDraftUI();
+        return;
+      }
+      const isVidFile = /\.(mp4|mov|mkv|webm)$/i.test(filename);
+      const connectedIds = state.accounts
+        .filter(a => a.connected && !(isVidFile && a.platform === 'ig_story'))
+        .map(a => a.id);
+      const rec = document.getElementById('preset-recurrence')?.value || 'once';
+      const presetDt = document.getElementById('preset-dt')?.value || defaultLocalDateTime(30 + state.schedDrafts.length * 60);
+      const presetTime = document.getElementById('preset-time')?.value || '09:00';
+      const presetDays = Array.from(document.querySelectorAll('#preset-days-chips input:checked')).map(c => Number(c.value));
+      const presetCapMode = document.getElementById('preset-caption-mode')?.value || 'ai';
+      state.schedDrafts.push({
+        uid: 'd_' + Math.random().toString(36).slice(2, 8),
+        filename,
+        topic: filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || filename,
+        selected_account_ids: connectedIds.slice(0, 1),
+        recurrence: rec,
+        scheduled_at: presetDt,
+        time_of_day: presetTime,
+        days_of_week: presetDays.length ? presetDays : [0, 2, 4],
+        caption_mode: presetCapMode,
+        template_id: state.templates[0]?.id || '',
+        ai_tone: 'santai',
+      });
+      renderSchedDraftList();
+    }
+
+    function renderSchedDraftList() {
+      const container = document.getElementById('sched-draft-list');
+      const summary = document.getElementById('sched-draft-summary');
+      if (!container) return;
+      if (summary) summary.textContent = `${state.schedDrafts.length} file siap dijadwalkan`;
+
+      if (!state.schedDrafts.length) {
+        container.innerHTML = '<div class="empty-state" style="padding:18px; border:1px dashed var(--border-strong); border-radius:6px;"><div class="muted">Upload banyak video/gambar di atas atau klik <strong>+ Tambah</strong> dari Inbox. Setiap baris bisa diarahkan ke akun &amp; waktu berbeda.</div></div>';
+        return;
+      }
+
+      const connectedAccs = state.accounts.filter(a => a.connected);
+      const tplOpts = '<option value="">Otomatis cocokkan template akun</option>' +
+        state.templates.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml((t.account_label ? '[' + t.account_label + '] ' : '') + t.name)}</option>`).join('');
+
+      container.innerHTML = state.schedDrafts.map((item, idx) => `
+        <div style="border:1px solid var(--border); border-radius:6px; padding:14px; background:var(--surface);" data-uid="${escapeHtml(item.uid)}">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
+            <div>
+              <span class="badge badge-muted mono">#${idx + 1}</span>
+              <strong style="margin-left:6px;">${escapeHtml(item.filename)}</strong>
+            </div>
+            <button class="btn btn-danger btn-sm btn-rem-draft" type="button" data-uid="${escapeHtml(item.uid)}">Hapus Baris</button>
+          </div>
+
+          <div style="margin-bottom:10px;">
+            <div class="form-label">Target Akun untuk File Ini</div>
+            <div class="account-chips">
+              ${connectedAccs.map(a => {
+                const isVidItem = /\.(mp4|mov|mkv|webm)$/i.test(item.filename);
+                const blocked = isVidItem && a.platform === 'ig_story';
+                const checked = !blocked && item.selected_account_ids.includes(a.id);
+                return `
+                  <label class="acc-chip ${blocked ? 'disconnected' : ''} ${checked ? 'checked' : ''}" title="${blocked ? 'Status Instagram otomatis nonaktif untuk video' : ''}">
+                    <input type="checkbox" class="draft-acc-cb" data-uid="${escapeHtml(item.uid)}" value="${escapeHtml(a.id)}" ${checked ? 'checked' : ''} ${blocked ? 'disabled' : ''} />
+                    <span>${escapeHtml(a.label)}${blocked ? ' (Khusus Gambar)' : ''}</span>
+                  </label>
+                `;
+              }).join('') || '<span class="muted">Belum ada akun terhubung.</span>'}
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:10px; align-items:end;">
+            <div>
+              <label class="form-label">Frekuensi</label>
+              <select class="select draft-rec" data-uid="${escapeHtml(item.uid)}">
+                <option value="once" ${item.recurrence === 'once' ? 'selected' : ''}>Sekali Saja</option>
+                <option value="daily" ${item.recurrence === 'daily' ? 'selected' : ''}>Setiap Hari</option>
+                <option value="weekly" ${item.recurrence === 'weekly' ? 'selected' : ''}>Hari Tertentu</option>
+              </select>
+            </div>
+            ${item.recurrence === 'once' ? `
+              <div>
+                <label class="form-label">Tanggal &amp; Jam</label>
+                <input class="input mono draft-dt" type="datetime-local" data-uid="${escapeHtml(item.uid)}" value="${escapeHtml(item.scheduled_at)}" />
+              </div>
+            ` : `
+              <div>
+                <label class="form-label">Jam Upload</label>
+                <input class="input mono draft-time" type="time" data-uid="${escapeHtml(item.uid)}" value="${escapeHtml(item.time_of_day || '09:00')}" />
+              </div>
+            `}
+            <div>
+              <label class="form-label">Mode Caption</label>
+              <select class="select draft-cap-mode" data-uid="${escapeHtml(item.uid)}">
+                <option value="ai" ${item.caption_mode === 'ai' ? 'selected' : ''}>Otomatis AI (Gemini Vision)</option>
+                <option value="template" ${item.caption_mode === 'template' ? 'selected' : ''}>Pakai Template Caption</option>
+                <option value="manual" ${item.caption_mode === 'manual' ? 'selected' : ''}>Manual / Caption Studio</option>
+              </select>
+            </div>
+            ${item.caption_mode === 'template' ? `
+              <div>
+                <label class="form-label">Pilih Template</label>
+                <select class="select draft-tpl-id" data-uid="${escapeHtml(item.uid)}">${tplOpts}</select>
+              </div>
+            ` : item.caption_mode === 'ai' ? `
+              <div>
+                <label class="form-label">Gaya AI Caption</label>
+                <select class="select draft-ai-tone" data-uid="${escapeHtml(item.uid)}">
+                  <option value="santai" ${item.ai_tone === 'santai' ? 'selected' : ''}>Santai</option>
+                  <option value="profesional" ${item.ai_tone === 'profesional' ? 'selected' : ''}>Profesional</option>
+                  <option value="edukatif" ${item.ai_tone === 'edukatif' ? 'selected' : ''}>Edukatif</option>
+                  <option value="singkat" ${item.ai_tone === 'singkat' ? 'selected' : ''}>Singkat</option>
+                  <option value="hook" ${item.ai_tone === 'hook' ? 'selected' : ''}>Hook Halus</option>
+                </select>
+              </div>
+            ` : ''}
+          </div>
+
+          ${item.recurrence === 'weekly' ? `
+            <div style="margin-top:10px;">
+              <div class="form-label">Hari Upload</div>
+              <div class="account-chips">
+                ${DAY_LABELS.map((dl, di) => `
+                  <label class="acc-chip ${(item.days_of_week || []).includes(di) ? 'checked' : ''}">
+                    <input type="checkbox" class="draft-day-cb" data-uid="${escapeHtml(item.uid)}" value="${di}" ${(item.days_of_week || []).includes(di) ? 'checked' : ''} /> ${dl}
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+
+      // Restore selected template_id values
+      container.querySelectorAll('.draft-tpl-id').forEach(sel => {
+        const it = state.schedDrafts.find(x => x.uid === sel.dataset.uid);
+        if (it) sel.value = it.template_id || '';
+        sel.addEventListener('change', () => { if (it) it.template_id = sel.value; });
+      });
+
+      container.querySelectorAll('.btn-rem-draft').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.schedDrafts = state.schedDrafts.filter(x => x.uid !== btn.dataset.uid);
+          renderSchedDraftList();
+        });
+      });
+      container.querySelectorAll('.draft-acc-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === cb.dataset.uid);
+          if (!it) return;
+          if (cb.checked) { if (!it.selected_account_ids.includes(cb.value)) it.selected_account_ids.push(cb.value); }
+          else { it.selected_account_ids = it.selected_account_ids.filter(id => id !== cb.value); }
+          cb.closest('.acc-chip')?.classList.toggle('checked', cb.checked);
+        });
+      });
+      container.querySelectorAll('.draft-rec').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === sel.dataset.uid);
+          if (!it) return;
+          it.recurrence = sel.value;
+          renderSchedDraftList();
+        });
+      });
+      container.querySelectorAll('.draft-dt').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === inp.dataset.uid);
+          if (it) it.scheduled_at = inp.value;
+        });
+      });
+      container.querySelectorAll('.draft-time').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === inp.dataset.uid);
+          if (it) it.time_of_day = inp.value;
+        });
+      });
+      container.querySelectorAll('.draft-cap-mode').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === sel.dataset.uid);
+          if (!it) return;
+          it.caption_mode = sel.value;
+          renderSchedDraftList();
+        });
+      });
+      container.querySelectorAll('.draft-ai-tone').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === sel.dataset.uid);
+          if (it) it.ai_tone = sel.value;
+        });
+      });
+      container.querySelectorAll('.draft-day-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const it = state.schedDrafts.find(x => x.uid === cb.dataset.uid);
+          if (!it) return;
+          const v = Number(cb.value);
+          if (cb.checked) { if (!it.days_of_week.includes(v)) it.days_of_week.push(v); }
+          else { it.days_of_week = it.days_of_week.filter(d => d !== v); }
+          cb.closest('.acc-chip')?.classList.toggle('checked', cb.checked);
+        });
+      });
+    }
+
+    // Bulk dropzone for Jadwal Upload
+    async function uploadBulkForSchedule(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const fd = new FormData();
+      files.forEach(f => fd.append('files', f));
+      toast(`Mengunggah ${files.length} file ke antrean jadwal...`);
+      try {
+        const res = await api('/api/videos/upload-bulk', { method: 'POST', body: fd });
+        await loadVideos(true);
+        (res.filenames || []).forEach(fn => addSchedDraft(fn));
+        toast(`${res.filenames.length} file ditambahkan ke draft jadwal!`);
+      } catch (err) { toast(err.message, true); }
+    }
+
+    const schedDrop = document.getElementById('sched-bulk-dropzone');
+    const schedInput = document.getElementById('sched-bulk-input');
+    schedDrop.addEventListener('click', () => schedInput.click());
+    schedInput.addEventListener('change', () => {
+      if (schedInput.files.length) uploadBulkForSchedule(schedInput.files);
+      schedInput.value = '';
+    });
+    schedDrop.addEventListener('dragover', e => { e.preventDefault(); schedDrop.classList.add('dragover'); });
+    schedDrop.addEventListener('dragleave', () => schedDrop.classList.remove('dragover'));
+    schedDrop.addEventListener('drop', e => {
+      e.preventDefault();
+      schedDrop.classList.remove('dragover');
+      if (e.dataTransfer.files.length) uploadBulkForSchedule(e.dataTransfer.files);
+    });
+
+    document.getElementById('btn-sched-add-inbox').addEventListener('click', () => {
+      const fn = document.getElementById('sched-inbox-select').value;
+      if (!fn) return toast('Pilih file dari Inbox terlebih dahulu.', true);
+      addSchedDraft(fn);
+    });
+    document.getElementById('btn-sched-add-all-inbox').addEventListener('click', () => {
+      if (!state.videos.length) return toast('Inbox masih kosong.', true);
+      state.videos.forEach(v => addSchedDraft(v.filename));
+      toast(`${state.videos.length} media Inbox dimasukkan ke draft jadwal.`);
+    });
+    document.getElementById('btn-sched-clear-drafts').addEventListener('click', () => {
+      if (state.schedComposerMode === 'queue') {
+        state.queueDraftFiles = [];
+        renderQueueDraftUI();
+      } else {
+        state.schedDrafts = [];
+        renderSchedDraftList();
+      }
+    });
+
+    // Mode switcher: Per-File vs Content Queue Slot
+    document.querySelectorAll('#sched-composer-mode-tabs .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.schedComposerMode = btn.dataset.mode;
+        document.querySelectorAll('#sched-composer-mode-tabs .seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('sched-mode-single-wrap').style.display = state.schedComposerMode === 'single' ? 'block' : 'none';
+        document.getElementById('sched-mode-queue-wrap').style.display = state.schedComposerMode === 'queue' ? 'block' : 'none';
+        document.getElementById('sched-dropzone-sub').textContent = state.schedComposerMode === 'queue'
+          ? 'File yang diupload masuk berurutan ke Antrean Slot (tayang 1 file per hari/slot sampai habis)'
+          : 'Setiap file masuk sebagai baris jadwal terpisah (bisa beda akun & beda jam)';
+        renderQueueDraftUI();
+      });
+    });
+
+    document.getElementById('queue-recurrence').addEventListener('change', (e) => {
+      document.getElementById('queue-days-wrap').style.display = e.target.value === 'weekly' ? 'block' : 'none';
+    });
+
+    function renderQueueDraftUI() {
+      const chipsEl = document.getElementById('queue-account-chips');
+      const listEl = document.getElementById('queue-files-list');
+      const sumEl = document.getElementById('queue-draft-summary');
+      if (!chipsEl || !listEl) return;
+
+      const connected = state.accounts.filter(a => a.connected);
+      const validIds = new Set(connected.map(a => a.id));
+      state.queueAccountIds = state.queueAccountIds.filter(id => validIds.has(id));
+      if (!state.queueAccountIds.length && connected.length) {
+        state.queueAccountIds = [connected[0].id];
+      }
+
+      chipsEl.innerHTML = connected.map(a => `
+        <label class="acc-chip ${state.queueAccountIds.includes(a.id) ? 'checked' : ''}">
+          <input type="checkbox" class="queue-acc-cb" value="${escapeHtml(a.id)}" ${state.queueAccountIds.includes(a.id) ? 'checked' : ''} />
+          <span>${escapeHtml(a.label)}</span>
+        </label>
+      `).join('') || '<span class="muted">Belum ada akun terhubung.</span>';
+
+      chipsEl.querySelectorAll('.queue-acc-cb').forEach(cb => {
+        cb.addEventListener('change', () => {
+          if (cb.checked) { if (!state.queueAccountIds.includes(cb.value)) state.queueAccountIds.push(cb.value); }
+          else { state.queueAccountIds = state.queueAccountIds.filter(id => id !== cb.value); }
+          cb.closest('.acc-chip')?.classList.toggle('checked', cb.checked);
+        });
+      });
+
+      if (sumEl) sumEl.textContent = `${state.queueDraftFiles.length} file dalam antrean slot (1 file tayang per hari/slot)`;
+      if (!state.queueDraftFiles.length) {
+        listEl.innerHTML = '<div class="empty-state" style="padding:16px; border:1px dashed var(--border-strong); border-radius:6px;"><div class="muted">Upload banyak video/gambar di atas atau klik <strong>+ Tambah</strong> dari Inbox. Sistem otomatis mem-posting 1 file berurutan di tiap slot waktu hingga habis.</div></div>';
+        return;
+      }
+
+      listEl.innerHTML = state.queueDraftFiles.map((fn, idx) => `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--border); border-radius:6px; padding:8px 12px; background:var(--surface);">
+          <div>
+            <span class="badge badge-ok mono">Hari #${idx + 1}</span>
+            <strong style="margin-left:8px; font-size:13px;">${escapeHtml(fn)}</strong>
+          </div>
+          <div style="display:flex; gap:6px;">
+            ${idx > 0 ? `<button class="btn btn-outline btn-sm btn-q-up" type="button" data-idx="${idx}">↑</button>` : ''}
+            ${idx < state.queueDraftFiles.length - 1 ? `<button class="btn btn-outline btn-sm btn-q-dn" type="button" data-idx="${idx}">↓</button>` : ''}
+            <button class="btn btn-danger btn-sm btn-q-rem" type="button" data-idx="${idx}">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.btn-q-up').forEach(b => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        [state.queueDraftFiles[i - 1], state.queueDraftFiles[i]] = [state.queueDraftFiles[i], state.queueDraftFiles[i - 1]];
+        renderQueueDraftUI();
+      }));
+      listEl.querySelectorAll('.btn-q-dn').forEach(b => b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        [state.queueDraftFiles[i + 1], state.queueDraftFiles[i]] = [state.queueDraftFiles[i], state.queueDraftFiles[i + 1]];
+        renderQueueDraftUI();
+      }));
+      listEl.querySelectorAll('.btn-q-rem').forEach(b => b.addEventListener('click', () => {
+        state.queueDraftFiles.splice(Number(b.dataset.idx), 1);
+        renderQueueDraftUI();
+      }));
+    }
+
+    document.getElementById('btn-sched-save-queue').addEventListener('click', async () => {
+      if (!state.queueDraftFiles.length) return toast('Tambahkan minimal 1 file ke Antrean Slot.', true);
+      if (!state.queueAccountIds.length) return toast('Pilih minimal 1 akun target.', true);
+      const rec = document.getElementById('queue-recurrence').value;
+      const tm = document.getElementById('queue-time').value || '19:00';
+      const days = Array.from(document.querySelectorAll('#queue-days-chips input:checked')).map(c => Number(c.value));
+      if (rec === 'weekly' && !days.length) return toast('Pilih minimal 1 hari untuk slot mingguan.', true);
+      const qName = document.getElementById('queue-name').value.trim() || `Antrean Slot ${tm}`;
+      const capMode = document.getElementById('queue-caption-mode').value;
+      try {
+        await api('/api/schedules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            schedule_type: 'queue',
+            queue_name: qName,
+            queue_files: state.queueDraftFiles,
+            recurrence: rec,
+            time_of_day: tm,
+            days_of_week: days,
+            selected_account_ids: state.queueAccountIds,
+            caption_mode: capMode,
+          }),
+        });
+        state.queueDraftFiles = [];
+        document.getElementById('queue-name').value = '';
+        renderQueueDraftUI();
+        await loadSchedules();
+        toast(`Antrean Slot "${qName}" berhasil dibuat!`);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('preset-recurrence').addEventListener('change', (e) => {
+      const rec = e.target.value;
+      document.getElementById('preset-once-wrap').style.display = rec === 'once' ? 'block' : 'none';
+      document.getElementById('preset-time-wrap').style.display = rec !== 'once' ? 'block' : 'none';
+      document.getElementById('preset-days-wrap').style.display = rec === 'weekly' ? 'block' : 'none';
+    });
+    document.getElementById('preset-dt').value = defaultLocalDateTime(30);
+
+    document.getElementById('btn-sched-apply-preset').addEventListener('click', () => {
+      if (!state.schedDrafts.length) return toast('Tambahkan minimal 1 file media dulu.', true);
+      const rec = document.getElementById('preset-recurrence').value;
+      const dt = document.getElementById('preset-dt').value || defaultLocalDateTime(30);
+      const tm = document.getElementById('preset-time').value || '09:00';
+      const days = Array.from(document.querySelectorAll('#preset-days-chips input:checked')).map(c => Number(c.value));
+      const cm = document.getElementById('preset-caption-mode').value;
+      state.schedDrafts.forEach(it => {
+        it.recurrence = rec;
+        it.scheduled_at = dt;
+        it.time_of_day = tm;
+        it.days_of_week = days.length ? days.slice() : [0, 2, 4];
+        it.caption_mode = cm;
+      });
+      renderSchedDraftList();
+      toast('Preset diterapkan ke semua baris draft.');
+    });
+
+    document.getElementById('btn-sched-save-bulk').addEventListener('click', async () => {
+      if (!state.schedDrafts.length) return toast('Tambahkan minimal 1 media ke antrean draft.', true);
+      for (let i = 0; i < state.schedDrafts.length; i++) {
+        const it = state.schedDrafts[i];
+        if (!it.selected_account_ids.length) return toast(`Baris #${i + 1} (${it.filename}) belum memilih akun target.`, true);
+        if (it.recurrence === 'once' && !it.scheduled_at) return toast(`Baris #${i + 1} belum memilih tanggal & jam.`, true);
+        if (it.recurrence === 'weekly' && (!it.days_of_week || !it.days_of_week.length)) return toast(`Baris #${i + 1} belum memilih hari upload.`, true);
+      }
+      try {
+        const res = await api('/api/schedules/bulk', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: state.schedDrafts }),
+        });
+        state.schedDrafts = [];
+        renderSchedDraftList();
+        await loadSchedules();
+        toast(`${res.count} jadwal upload berhasil disimpan!`);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    function formatRecurrenceBadge(s) {
+      const rec = s.recurrence || 'once';
+      if (rec === 'daily') return `Setiap Hari • ${s.time_of_day || '09:00'}`;
+      if (rec === 'weekly') {
+        const days = (s.days_of_week || []).map(d => DAY_LABELS[d] || d).join(', ');
+        return `Hari Tertentu (${days}) • ${s.time_of_day || '09:00'}`;
+      }
+      return 'Sekali Saja';
+    }
+
+    async function loadSchedules() {
+      const res = await api('/api/schedules');
+      state.schedules = res.schedules || [];
+      const pendingCount = state.schedules.filter(s => s.status === 'pending' && s.enabled !== false).length;
+      document.getElementById('nav-sched-count').textContent = pendingCount;
+      document.getElementById('schedules-count-label').textContent = `${state.schedules.length} jadwal (${pendingCount} aktif)`;
+
+      const container = document.getElementById('schedules-list');
+      if (!state.schedules.length) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-state-title">Belum ada jadwal upload</div><p>Upload atau pilih media di panel atas untuk menyusun jadwal upload otomatis.</p></div>';
+        return;
+      }
+
+      const connectedAccs = state.accounts.filter(a => a.connected);
+      const capLabels = { ai: 'AI Vision', template: 'Template', manual: 'Manual' };
+
+      container.innerHTML = state.schedules.map(s => {
+        const isPaused = s.enabled === false;
+        const badgeCls = isPaused ? 'badge-muted' : (s.status === 'pending' ? 'badge-warn' : (s.status === 'completed' || s.status === 'triggered') ? 'badge-ok' : 'badge-err');
+        const statusText = isPaused ? 'dijeda' : s.status;
+        const accList = (s.accounts || []).map(a => a.label).join(', ');
+        const isEditing = state.editingScheduleId === s.id;
+        const isQueue = s.schedule_type === 'queue';
+        const qFiles = s.queue_files || [];
+        const titleText = isQueue ? `${s.queue_name || 'Antrean Slot'} (${qFiles.length} file tersisa)` : s.filename;
+        return `
+          <div class="job-row">
+            <div class="job-top">
+              <div>
+                <strong>${escapeHtml(titleText)}</strong>
+                ${isQueue ? '<span class="badge badge-ok" style="margin-left:6px;">Antrean Slot</span>' : ''}
+                <span class="badge ${badgeCls}" style="margin-left:6px;">${escapeHtml(statusText)}</span>
+                <span class="badge badge-muted" style="margin-left:4px;">${escapeHtml(formatRecurrenceBadge(s))}</span>
+                <span class="badge badge-muted" style="margin-left:4px;">Caption: ${escapeHtml(capLabels[s.caption_mode] || 'Manual')}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span class="mono" style="font-size:12px; font-weight:600;">Berikutnya: ${formatDate(s.scheduled_at)}</span>
+                <button class="btn btn-outline btn-sm btn-edit-sched" data-id="${escapeHtml(s.id)}">${isEditing ? 'Tutup' : 'Edit'}</button>
+                <button class="btn btn-outline btn-sm btn-toggle-sched" data-id="${escapeHtml(s.id)}" data-enabled="${isPaused ? '1' : '0'}">${isPaused ? 'Aktifkan' : 'Jeda'}</button>
+                <button class="btn btn-danger btn-sm btn-del-sched" data-id="${escapeHtml(s.id)}">Hapus</button>
+              </div>
+            </div>
+            <div class="muted" style="margin-top:6px;">
+              Target: <strong>${escapeHtml(accList || '-')}</strong>
+              ${isQueue && qFiles.length ? ` • Giliran berikutnya: <span class="mono">${escapeHtml(qFiles[0])}</span>${qFiles.length > 1 ? ` (+${qFiles.length - 1} antrean)` : ''}` : ''}
+              ${s.last_run_at ? ` • Terakhir jalan: ${formatDate(s.last_run_at)} (${escapeHtml(s.last_status || '')})` : ''}
+              ${s.error ? ` • Error: ${escapeHtml(s.error)}` : ''}
+            </div>
+            ${isEditing ? `
+              <div style="margin-top:12px; padding:12px; background:var(--bg); border:1px solid var(--border); border-radius:6px;" data-edit-box="${escapeHtml(s.id)}">
+                <div style="margin-bottom:10px;">
+                  <div class="form-label">Ubah Target Akun</div>
+                  <div class="account-chips">
+                    ${connectedAccs.map(a => `
+                      <label class="acc-chip ${(s.selected_account_ids || []).includes(a.id) ? 'checked' : ''}">
+                        <input type="checkbox" class="edit-acc-cb" value="${escapeHtml(a.id)}" ${(s.selected_account_ids || []).includes(a.id) ? 'checked' : ''} /> ${escapeHtml(a.label)}
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:10px; align-items:end;">
+                  <div>
+                    <label class="form-label">Frekuensi</label>
+                    <select class="select edit-rec">
+                      <option value="once" ${(s.recurrence || 'once') === 'once' ? 'selected' : ''}>Sekali Saja</option>
+                      <option value="daily" ${s.recurrence === 'daily' ? 'selected' : ''}>Setiap Hari</option>
+                      <option value="weekly" ${s.recurrence === 'weekly' ? 'selected' : ''}>Hari Tertentu</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label">Tanggal &amp; Jam (Sekali)</label>
+                    <input class="input mono edit-dt" type="datetime-local" value="${escapeHtml((s.scheduled_at || '').slice(0, 16))}" />
+                  </div>
+                  <div>
+                    <label class="form-label">Jam (Harian/Mingguan)</label>
+                    <input class="input mono edit-time" type="time" value="${escapeHtml(s.time_of_day || '09:00')}" />
+                  </div>
+                  <div>
+                    <label class="form-label">Mode Caption</label>
+                    <select class="select edit-cap-mode">
+                      <option value="ai" ${s.caption_mode === 'ai' ? 'selected' : ''}>Otomatis AI</option>
+                      <option value="template" ${s.caption_mode === 'template' ? 'selected' : ''}>Template</option>
+                      <option value="manual" ${s.caption_mode === 'manual' ? 'selected' : ''}>Manual</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="margin-top:10px;">
+                  <div class="form-label">Hari (untuk Mingguan)</div>
+                  <div class="account-chips">
+                    ${DAY_LABELS.map((dl, di) => `
+                      <label class="acc-chip ${(s.days_of_week || []).includes(di) ? 'checked' : ''}">
+                        <input type="checkbox" class="edit-day-cb" value="${di}" ${(s.days_of_week || []).includes(di) ? 'checked' : ''} /> ${dl}
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+                <div style="margin-top:12px; display:flex; justify-content:flex-end; gap:8px;">
+                  <button class="btn btn-primary btn-sm btn-save-edit-sched" data-id="${escapeHtml(s.id)}">Simpan Perubahan</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.btn-edit-sched').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.editingScheduleId = state.editingScheduleId === btn.dataset.id ? null : btn.dataset.id;
+          loadSchedules();
+        });
+      });
+      container.querySelectorAll('.btn-toggle-sched').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api(`/api/schedules/${encodeURIComponent(btn.dataset.id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled: btn.dataset.enabled === '1' }),
+            });
+            await loadSchedules();
+            toast(btn.dataset.enabled === '1' ? 'Jadwal diaktifkan.' : 'Jadwal dijeda.');
+          } catch (err) { toast(err.message, true); }
+        });
+      });
+      container.querySelectorAll('.btn-save-edit-sched').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const box = btn.closest('[data-edit-box]');
+          const accIds = Array.from(box.querySelectorAll('.edit-acc-cb:checked')).map(c => c.value);
+          const rec = box.querySelector('.edit-rec').value;
+          const dt = box.querySelector('.edit-dt').value;
+          const tm = box.querySelector('.edit-time').value;
+          const cm = box.querySelector('.edit-cap-mode').value;
+          const days = Array.from(box.querySelectorAll('.edit-day-cb:checked')).map(c => Number(c.value));
+          try {
+            await api(`/api/schedules/${encodeURIComponent(btn.dataset.id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                selected_account_ids: accIds,
+                recurrence: rec,
+                scheduled_at: dt,
+                time_of_day: tm,
+                days_of_week: days,
+                caption_mode: cm,
+              }),
+            });
+            state.editingScheduleId = null;
+            await loadSchedules();
+            toast('Jadwal diperbarui.');
+          } catch (err) { toast(err.message, true); }
+        });
+      });
+      container.querySelectorAll('.btn-del-sched').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api(`/api/schedules/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+            await loadSchedules();
+            toast('Jadwal dihapus.');
+          } catch (err) { toast(err.message, true); }
+        });
+      });
+
+      renderScheduleCalendar();
+      renderSyncQueueOptions();
+    }
+
+    // Calendar View Switcher & Monthly Grid Renderer
+    function syncSchedViewUI() {
+      document.querySelectorAll('#sched-view-tabs .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.sview === state.schedViewMode));
+      document.getElementById('schedules-list').style.display = state.schedViewMode === 'list' ? 'block' : 'none';
+      document.getElementById('schedules-calendar-wrap').style.display = state.schedViewMode === 'calendar' ? 'block' : 'none';
+      if (state.schedViewMode === 'calendar') renderScheduleCalendar();
+    }
+
+    document.querySelectorAll('#sched-view-tabs .seg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.schedViewMode = btn.dataset.sview;
+        syncSchedViewUI();
+      });
+    });
+
+    document.getElementById('btn-cal-prev').addEventListener('click', () => {
+      state.calMonth--;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      renderScheduleCalendar();
+      renderSyncQueueOptions();
+    });
+    document.getElementById('btn-cal-next').addEventListener('click', () => {
+      state.calMonth++;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderScheduleCalendar();
+      renderSyncQueueOptions();
+    });
+    document.getElementById('btn-cal-today').addEventListener('click', () => {
+      const now = new Date();
+      state.calYear = now.getFullYear();
+      state.calMonth = now.getMonth();
+      renderScheduleCalendar();
+      renderSyncQueueOptions();
+    });
+
+    function renderScheduleCalendar() {
+      const grid = document.getElementById('schedules-calendar-grid');
+      const label = document.getElementById('cal-month-label');
+      if (!grid || !label) return;
+
+      const year = state.calYear;
+      const month = state.calMonth;
+      const monthDate = new Date(year, month, 1);
+      label.textContent = monthDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+
+      // Monday-first grid (0=Mon..6=Sun)
+      const firstDow = (monthDate.getDay() + 6) % 7;
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+      const today = new Date();
+      const todayKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
+      const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+      // Project schedules onto date keys "YYYY-M-D"
+      const eventsByDay = {};
+      const pushEvt = (dObj, evt) => {
+        const k = `${dObj.getFullYear()}-${dObj.getMonth()}-${dObj.getDate()}`;
+        if (!eventsByDay[k]) eventsByDay[k] = [];
+        eventsByDay[k].push(evt);
+      };
+
+      const cellStart = new Date(year, month, 1 - firstDow);
+      const cellEnd = new Date(year, month, 1 - firstDow + totalCells - 1);
+
+      state.schedules.forEach(s => {
+        const rec = s.recurrence || 'once';
+        const isQueue = s.schedule_type === 'queue';
+        const isPaused = s.enabled === false;
+        const tm = s.time_of_day || (s.scheduled_at ? s.scheduled_at.slice(11, 16) : '09:00');
+
+        if (rec === 'once') {
+          if (!s.scheduled_at) return;
+          const d = new Date(s.scheduled_at);
+          if (!isNaN(d)) {
+            pushEvt(d, { id: s.id, time: tm, title: s.filename, isQueue: false, isPaused });
+          }
+          return;
+        }
+
+        // Daily / Weekly / Queue projection across visible calendar range (from today forward)
+        const validDays = rec === 'weekly' ? (s.days_of_week || []) : [0, 1, 2, 3, 4, 5, 6];
+        const qFiles = isQueue ? (s.queue_files || []) : [];
+        let qCursor = 0;
+        const scanStart = s.scheduled_at ? new Date(s.scheduled_at) : startOfToday;
+        const anchorDate = new Date(scanStart.getFullYear(), scanStart.getMonth(), scanStart.getDate());
+
+        for (let cur = new Date(Math.min(anchorDate.getTime(), cellStart.getTime())); cur <= cellEnd; cur.setDate(cur.getDate() + 1)) {
+          if (cur < anchorDate) continue;
+          const dow = (cur.getDay() + 6) % 7; // Mon=0..Sun=6
+          if (!validDays.includes(dow)) continue;
+          if (isQueue) {
+            if (qCursor >= qFiles.length) break;
+            const fn = qFiles[qCursor++];
+            if (cur >= cellStart) {
+              pushEvt(new Date(cur), { id: s.id, time: tm, title: fn, isQueue: true, isPaused });
+            }
+          } else {
+            if (cur >= cellStart) {
+              pushEvt(new Date(cur), { id: s.id, time: tm, title: s.filename, isQueue: false, isPaused });
+            }
+          }
+        }
+      });
+
+      let html = DAY_LABELS.map(d => `<div class="cal-dow">${d}</div>`).join('');
+      for (let i = 0; i < totalCells; i++) {
+        const d = new Date(year, month, 1 - firstDow + i);
+        const isOther = d.getMonth() !== month;
+        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        const isToday = key === todayKey;
+        const evts = (eventsByDay[key] || []).sort((a, b) => a.time.localeCompare(b.time));
+        html += `
+          <div class="cal-cell ${isOther ? 'other-month' : ''} ${isToday ? 'today' : ''}">
+            <div class="cal-day-num">
+              <span>${d.getDate()}</span>
+              ${evts.length ? `<span style="font-size:10px;">${evts.length}</span>` : ''}
+            </div>
+            ${evts.slice(0, 3).map(e => `
+              <div class="cal-pill ${e.isQueue ? 'queue' : ''} ${e.isPaused ? 'paused' : ''}" data-sched-id="${escapeHtml(e.id)}" title="${escapeHtml(e.time + ' — ' + e.title)}">
+                <span class="mono">${escapeHtml(e.time)}</span> ${escapeHtml(e.title)}
+              </div>
+            `).join('')}
+            ${evts.length > 3 ? `<div class="muted" style="font-size:10px;">+${evts.length - 3} lagi</div>` : ''}
+          </div>
+        `;
+      }
+      grid.innerHTML = html;
+
+      grid.querySelectorAll('.cal-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          state.editingScheduleId = pill.dataset.schedId;
+          state.schedViewMode = 'list';
+          syncSchedViewUI();
+          loadSchedules();
+        });
+      });
+    }
+
+    document.getElementById('btn-refresh-schedules').addEventListener('click', loadSchedules);
+
+    async function retryFailedJob(jobId) {
+      try {
+        const res = await api(`/api/jobs/${encodeURIComponent(jobId)}/retry-failed`, { method: 'POST' });
+        toast(`Mengulang ${res.retried_count} akun gagal...`);
+        switchView('status');
+        await loadJobs();
+        startJobPolling();
+      } catch (err) { toast(err.message, true); }
+    }
+
+    // ── Templates (Left = Account Selector, Top-Right = Template Name Filter) ──
+    function _getTemplatesForAccount(accId) {
+      const accObj = state.accounts.find(a => a.id === accId);
+      if (!accId || !accObj) return state.templates;
+      return state.templates.filter(t => t.account_id === accId || (!t.account_id && t[accObj.platform]));
+    }
+
+    function renderTemplateAccountOptions() {
+      const connected = state.accounts.filter(a => a.connected);
+      const formSel = document.getElementById('tpl-account-id');
+      if (!formSel) return;
+
+      const curAcc = state.selectedTemplateAccountFilter && connected.some(a => a.id === state.selectedTemplateAccountFilter)
+        ? state.selectedTemplateAccountFilter
+        : (connected[0]?.id || '');
+      state.selectedTemplateAccountFilter = curAcc;
+
+      formSel.innerHTML = connected.length
+        ? connected.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === curAcc ? 'selected' : ''}>${escapeHtml(a.label)} (${escapeHtml(PLATFORM_LABELS[a.platform] || a.platform)})</option>`).join('')
+        : '<option value="">Belum ada akun terhubung</option>';
+
+      renderTemplateNameFilterOptions();
+      renderFilteredTemplates();
+    }
+
+    function renderTemplateNameFilterOptions() {
+      const nameSel = document.getElementById('tpl-filter-name');
+      if (!nameSel) return;
+      const accList = _getTemplatesForAccount(state.selectedTemplateAccountFilter);
+      const uniqueNames = [...new Set(accList.map(t => (t.name || '').trim()).filter(Boolean))];
+      if (state.selectedTemplateNameFilter && !uniqueNames.includes(state.selectedTemplateNameFilter)) {
+        state.selectedTemplateNameFilter = '';
+      }
+      nameSel.innerHTML = '<option value="">Semua Nama Template</option>' +
+        uniqueNames.map(n => `<option value="${escapeHtml(n)}" ${n === state.selectedTemplateNameFilter ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+    }
+
+    async function loadTemplates() {
+      const res = await api('/api/templates');
+      state.templates = res.templates || [];
+      document.getElementById('nav-tpl-count').textContent = state.templates.length;
+      document.getElementById('stat-templates').textContent = state.templates.length;
+
+      document.getElementById('cap-template-select').innerHTML =
+        '<option value="">-- Pilih template tersimpan --</option>' +
+        state.templates.map(t => {
+          const prefix = t.account_label ? `[${t.account_label}] ` : '';
+          return `<option value="${escapeHtml(t.id)}">${escapeHtml(prefix + t.name)}</option>`;
+        }).join('');
+
+      renderTemplateAccountOptions();
+      renderSchedDraftList();
+      renderQueueDraftUI();
+      renderHistoryAccountOptions();
+    }
+
+    function renderFilteredTemplates() {
+      const container = document.getElementById('templates-list');
+      if (!container) return;
+      const accId = state.selectedTemplateAccountFilter;
+      const accObj = state.accounts.find(a => a.id === accId);
+      const nameFilter = state.selectedTemplateNameFilter;
+
+      let list = _getTemplatesForAccount(accId);
+      if (nameFilter) {
+        list = list.filter(t => (t.name || '').trim() === nameFilter);
+      }
+
+      if (!list.length) {
+        container.innerHTML = `<div class="panel"><div class="empty-state"><div class="empty-state-title">Belum ada template${accObj ? ' untuk ' + escapeHtml(accObj.label) : ''}</div><p>Isi Nama Template (misal: <strong>Edukasi</strong>) &amp; Format Caption di panel kiri, lalu klik <strong>Simpan Template</strong>.</p></div></div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(tpl => {
+        const previewText = (tpl.account_id === accId ? tpl.content : '') || (accObj ? tpl[accObj.platform] : '') || tpl.content || '-';
+        const badgeLbl = accObj ? accObj.label : (tpl.account_label || 'Multi-Platform');
+        return `
+          <div class="panel" style="margin-bottom:14px;">
+            <div class="panel-header">
+              <div>
+                <h2 class="panel-title">${escapeHtml(tpl.name)}</h2>
+                <span class="badge badge-muted" style="margin-top:4px;">Contoh untuk ${escapeHtml(badgeLbl)}</span>
+              </div>
+              <button class="btn btn-danger btn-sm btn-mob-icon btn-del-tpl" data-id="${escapeHtml(tpl.id)}" data-name="${escapeHtml(tpl.name)}" title="Hapus Template" aria-label="Hapus Template">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                <span class="btn-label">Hapus</span>
+              </button>
+            </div>
+            <div class="panel-body">
+              <div class="template-preview">${escapeHtml(previewText)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.btn-del-tpl').forEach(delBtn => {
+        delBtn.addEventListener('click', async () => {
+          if (!(await confirmDialog({
+            title: 'Hapus Template',
+            message: `Hapus template "${delBtn.dataset.name}"?`,
+            confirmText: 'Ya, Hapus',
+            destructive: true,
+          }))) return;
+          try {
+            await api(`/api/templates/${encodeURIComponent(delBtn.dataset.id)}`, { method: 'DELETE' });
+            await loadTemplates();
+            toast('Template dihapus.');
+          } catch (err) { toast(err.message, true); }
+        });
+      });
+    }
+
+    document.getElementById('tpl-account-id').addEventListener('change', (e) => {
+      state.selectedTemplateAccountFilter = e.target.value;
+      state.selectedTemplateNameFilter = '';
+      renderTemplateNameFilterOptions();
+      renderFilteredTemplates();
+    });
+
+    document.getElementById('tpl-filter-name').addEventListener('change', (e) => {
+      state.selectedTemplateNameFilter = e.target.value;
+      renderFilteredTemplates();
+    });
+
+    document.getElementById('btn-create-template').addEventListener('click', async () => {
+      const account_id = document.getElementById('tpl-account-id').value;
+      const name = document.getElementById('tpl-name').value.trim();
+      const content = document.getElementById('tpl-content').value.trim();
+      if (!account_id) return toast('Pilih akun terhubung terlebih dahulu.', true);
+      if (!name) return toast('Nama template wajib diisi.', true);
+      if (!content) return toast('Isi format caption terlebih dahulu.', true);
+      try {
+        await api('/api/templates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account_id, name, content }),
+        });
+        document.getElementById('tpl-name').value = '';
+        document.getElementById('tpl-content').value = '';
+        state.selectedTemplateAccountFilter = account_id;
+        state.selectedTemplateNameFilter = name;
+        await loadTemplates();
+        toast(`Template "${name}" berhasil disimpan.`);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    // ── Status Upload (Real-Time) & History Upload ─────────────────────────
+    async function loadJobs() {
+      const res = await api('/api/jobs');
+      state.activeJob = res.active_job || null;
+      state.jobs = res.jobs || [];
+
+      const isRunning = state.activeJob && state.activeJob.status === 'running';
+      document.getElementById('nav-status-badge').textContent = isRunning ? `${state.activeJob.progress ?? 0}%` : 'Idle';
+      document.getElementById('nav-job-count').textContent = state.jobs.length;
+      document.getElementById('stat-jobs').textContent = state.jobs.length;
+      document.getElementById('stat-last-job').textContent = state.jobs[0]
+        ? `Terakhir: ${formatDate(state.jobs[0].started_at)}`
+        : 'Belum ada aktivitas';
+
+      renderLiveStatus();
+      renderHistory();
+
+      if (isRunning) {
+        startJobPolling();
+      } else if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+        loadVideos(true);
+        loadPublished();
+      }
+    }
+
+    async function loadPublished() {
+      const res = await api('/api/published');
+      state.published = res.published || [];
+      document.getElementById('published-count-label').textContent = `${state.published.length} file`;
+      document.getElementById('stat-published-sub').textContent = `${state.published.length} di arsip published/`;
+      const container = document.getElementById('published-list');
+      if (!state.published.length) {
+        container.innerHTML = '<div class="empty-state" style="padding:24px;"><div class="muted">Belum ada video terarsip di folder published/.</div></div>';
+        return;
+      }
+      container.innerHTML = state.published.map(item => `
+        <div class="job-row">
+          <div class="job-top">
+            <div><strong>${escapeHtml(item.filename)}</strong><span class="muted mono" style="margin-left:8px;">${item.size_mb} MB</span></div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <span class="muted mono">${formatDate(item.archived_at)}</span>
+              <button class="btn btn-outline btn-sm btn-restore-pub" data-file="${escapeHtml(item.filename)}">Kembalikan ke Inbox</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      container.querySelectorAll('.btn-restore-pub').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api(`/api/published/${encodeURIComponent(btn.dataset.file)}/restore`, { method: 'POST' });
+            await Promise.all([loadVideos(true), loadPublished()]);
+            toast(`Video ${btn.dataset.file} dikembalikan ke inbox/.`);
+          } catch (err) { toast(err.message, true); }
+        });
+      });
+    }
+
+    function renderLiveStatus() {
+      const container = document.getElementById('live-status-container');
+      const job = state.activeJob;
+      if (!job) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-state-title">Belum ada proses upload</div><p>Klik <strong>Tes Dry-Run</strong> atau <strong>Publish ke Akun Terpilih</strong> di Caption Studio untuk melihat progress real-time.</p></div>';
+        return;
+      }
+
+      const pct = job.status === 'running' ? (job.progress ?? 5) : 100;
+      const fillCls = job.status === 'completed' ? 'ok' : job.status === 'failed' ? 'err' : job.status === 'partial' ? 'warn' : '';
+      const dotCls = job.status === 'running' ? 'dot pulse' : job.status === 'completed' ? 'dot ok' : job.status === 'failed' ? 'dot err' : 'dot warn';
+      const badgeCls = job.status === 'completed' ? 'badge-ok' : job.status === 'running' || job.status === 'partial' ? 'badge-warn' : 'badge-err';
+      const stageText = job.current_stage || (job.status === 'running' ? 'Memproses...' : 'Selesai');
+      const modeLabel = job.dry_run ? 'Dry-Run' : 'Live Publish';
+
+      const results = job.result?.results || {};
+      const accTargets = job.accounts || (job.platforms || []).map(p => ({ id: p, label: p.toUpperCase(), platform: p }));
+      const accPills = accTargets.map(a => {
+        const r = results[a.id];
+        let pBadge = 'badge-muted';
+        let pText = 'Menunggu';
+        if (r) {
+          pText = r.status;
+          pBadge = (r.status === 'success' || r.status === 'dry_run') ? 'badge-ok' : r.status === 'skipped' ? 'badge-muted' : 'badge-err';
+        } else if (job.status === 'running' && job.current_account_id === a.id) {
+          pText = 'Sedang diproses...';
+          pBadge = 'badge-warn';
+        }
+        return `<span class="badge ${pBadge}">${escapeHtml(a.label)}: ${escapeHtml(pText)}</span>`;
+      }).join(' ');
+
+      const stepsHtml = (job.steps_log || []).slice().reverse().map(s => `
+        <div class="step-log-row">
+          <span class="mono muted">${formatTimeOnly(s.ts)}</span>
+          <span class="mono">${s.percent ?? 0}%</span>
+          <span>${escapeHtml(s.stage)}</span>
+        </div>
+      `).join('');
+
+      const resultLines = Object.entries(results).map(([key, info]) => {
+        const rCls = info.status === 'success' || info.status === 'dry_run' ? 'badge-ok' : info.status === 'skipped' ? 'badge-muted' : 'badge-err';
+        const shotLink = info.screenshot_url
+          ? `<a href="${escapeHtml(info.screenshot_url)}" target="_blank" style="color:var(--text); text-decoration:underline; font-size:12px;">Lihat Screenshot</a>`
+          : '';
+        const title = info.label ? `${info.label} (${(info.platform || '').toUpperCase()})` : key.toUpperCase();
+        return `
+          <div class="job-result-line">
+            <span class="badge ${rCls}">${escapeHtml(title)}: ${escapeHtml(info.status)}</span>
+            <span>${escapeHtml(info.message || '')}</span>
+            ${shotLink}
+          </div>
+        `;
+      }).join('');
+
+      const waInfo = job.wa_notification
+        ? `<div class="job-result-line" style="margin-top:8px;">
+             <span class="badge ${job.wa_notification.ok ? 'badge-ok' : 'badge-warn'}">WA: ${job.wa_notification.ok ? 'Terkirim' : 'Perlu Token/Login'}</span>
+             <span>${escapeHtml(job.wa_notification.message || '')}</span>
+             ${job.wa_notification.wa_me_url ? `<a href="${escapeHtml(job.wa_notification.wa_me_url)}" target="_blank" style="color:var(--text); text-decoration:underline; font-size:12px;">Buka di WA</a>` : ''}
+           </div>`
+        : '';
+
+      const archInfo = job.archived_name
+        ? `<div class="job-result-line" style="margin-top:6px;"><span class="badge badge-ok">Auto-Archive</span><span>Dipindahkan ke <span class="mono">published/${escapeHtml(job.archived_name)}</span></span></div>`
+        : '';
+
+      const hasFailed = job.status !== 'running' && Object.values(results).some(v => v.status === 'error');
+      const retryBtnHtml = hasFailed
+        ? `<button class="btn btn-outline btn-sm" id="btn-retry-live-failed" type="button">Retry Akun Gagal</button>`
+        : '';
+
+      container.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:15px;">${escapeHtml(job.filename)}</strong>
+            <span class="badge badge-muted" style="margin-left:8px;">${modeLabel}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="muted mono">Mulai: ${formatDate(job.started_at)}</span>
+            <span class="badge ${badgeCls}">${escapeHtml(job.status)}</span>
+            ${retryBtnHtml}
+          </div>
+        </div>
+        <div class="live-stage-row">
+          <div class="live-stage-text"><span class="${dotCls}"></span><span>${escapeHtml(stageText)}</span></div>
+          <span class="mono" style="font-weight:600; font-size:14px;">${pct}%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill ${fillCls}" style="width: ${pct}%;"></div></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">${accPills}</div>
+        ${resultLines ? `<div class="job-results" style="margin-top:16px;">${resultLines}</div>` : ''}
+        ${archInfo}
+        ${waInfo}
+        ${stepsHtml ? `<div class="steps-timeline">${stepsHtml}</div>` : ''}
+      `;
+      const liveRetryBtn = document.getElementById('btn-retry-live-failed');
+      if (liveRetryBtn) liveRetryBtn.addEventListener('click', () => retryFailedJob(job.id));
+    }
+
+    function renderHistoryAccountOptions() {
+      const sel = document.getElementById('history-filter-account');
+      if (!sel) return;
+      const cur = sel.value || 'all';
+      sel.innerHTML = '<option value="all">Semua Akun</option>' +
+        state.accounts.map(a => `<option value="${escapeHtml(a.id)}" ${a.id === cur ? 'selected' : ''}>${escapeHtml(a.label)}</option>`).join('');
+    }
+
+    function renderHistoryAnalytics() {
+      const doneJobs = state.jobs.filter(j => j.status !== 'running');
+      const weekAgo = Date.now() - 7 * 86400 * 1000;
+      const recent = doneJobs.filter(j => {
+        const t = new Date(j.started_at || 0).getTime();
+        return !isNaN(t) && t >= weekAgo;
+      });
+      const recentLive = recent.filter(j => !j.dry_run).length;
+      const recentDry = recent.filter(j => j.dry_run).length;
+
+      document.getElementById('hist-stat-7d').textContent = recent.length;
+      document.getElementById('hist-stat-7d-sub').textContent = `${recentLive} live • ${recentDry} dry-run`;
+      document.getElementById('hist-stat-archived').textContent = state.published.length;
+
+      let totalAccRuns = 0;
+      let okAccRuns = 0;
+      const perAcc = {};
+      doneJobs.forEach(j => {
+        const res = j.result?.results || {};
+        Object.entries(res).forEach(([aid, info]) => {
+          const st = info?.status || '';
+          if (st === 'skipped') return;
+          totalAccRuns++;
+          const ok = st === 'success' || st === 'dry_run';
+          if (ok) okAccRuns++;
+          if (!perAcc[aid]) {
+            perAcc[aid] = { id: aid, label: info?.label || aid, ok: 0, err: 0 };
+          }
+          if (ok) perAcc[aid].ok++;
+          else if (st === 'error') perAcc[aid].err++;
+        });
+      });
+
+      const errSorted = Object.values(perAcc).filter(x => x.err > 0).sort((a, b) => b.err - a.err);
+      const warnEl = document.getElementById('hist-stat-warn');
+      const warnSub = document.getElementById('hist-stat-warn-sub');
+      if (errSorted.length) {
+        warnEl.textContent = errSorted[0].label;
+        warnSub.textContent = `${errSorted[0].err} error tercatat — cek sesi/screenshot`;
+      } else {
+        warnEl.textContent = 'Semua Stabil';
+        warnSub.textContent = 'Tidak ada akun dengan error';
+      }
+
+      const healthWrap = document.getElementById('history-account-health');
+      const accStats = Object.values(perAcc);
+      if (!accStats.length) {
+        healthWrap.innerHTML = '<span class="muted">Belum ada data statistik akun.</span>';
+      } else {
+        const curFilter = document.getElementById('history-filter-account')?.value || 'all';
+        healthWrap.innerHTML = accStats.map(s => {
+          const cls = s.err === 0 ? 'badge-ok' : (s.ok >= s.err ? 'badge-warn' : 'badge-err');
+          const activeStyle = curFilter === s.id ? 'outline: 2px solid var(--text);' : '';
+          return `
+            <button type="button" class="badge ${cls} hist-acc-pill" data-aid="${escapeHtml(s.id)}" style="cursor:pointer; border:none; padding:5px 10px; ${activeStyle}">
+              ${escapeHtml(s.label)}: ${s.ok} ✓${s.err ? ` • ${s.err} ✕` : ''}
+            </button>
+          `;
+        }).join('');
+        healthWrap.querySelectorAll('.hist-acc-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const sel = document.getElementById('history-filter-account');
+            if (!sel) return;
+            sel.value = sel.value === btn.dataset.aid ? 'all' : btn.dataset.aid;
+            renderHistory();
+          });
+        });
+      }
+    }
+
+    function renderHistory() {
+      renderHistoryAnalytics();
+      const modeFilter = document.getElementById('history-filter-mode').value;
+      const statusFilter = document.getElementById('history-filter-status').value;
+      const accFilter = document.getElementById('history-filter-account')?.value || 'all';
+      const searchVal = (document.getElementById('history-filter-search')?.value || '').trim().toLowerCase();
+
+      const filtered = state.jobs.filter(j => {
+        if (j.status === 'running') return false;
+        if (modeFilter === 'live' && j.dry_run) return false;
+        if (modeFilter === 'dry_run' && !j.dry_run) return false;
+        if (statusFilter !== 'all' && j.status !== statusFilter) return false;
+        if (searchVal && !(j.filename || '').toLowerCase().includes(searchVal)) return false;
+        if (accFilter !== 'all') {
+          const res = j.result?.results || {};
+          const inAccounts = (j.accounts || []).some(a => a.id === accFilter);
+          if (!(accFilter in res) && !inAccounts) return false;
+        }
+        return true;
+      });
+      document.getElementById('history-count-label').textContent = `${filtered.length} entri`;
+      const container = document.getElementById('jobs-list');
+      if (!filtered.length) {
+        container.innerHTML = '<div class="empty-state"><div class="empty-state-title">Belum ada history upload</div><p>History upload yang sudah selesai akan tersimpan otomatis di sini.</p></div>';
+        return;
+      }
+
+      container.innerHTML = filtered.map(job => {
+        const badgeCls = job.status === 'completed' ? 'badge-ok' : job.status === 'partial' ? 'badge-warn' : 'badge-err';
+        const modeLabel = job.dry_run ? 'Dry-Run' : 'Live Publish';
+        const results = job.result?.results || {};
+        const lines = Object.entries(results).map(([key, info]) => {
+          const rCls = info.status === 'success' || info.status === 'dry_run' ? 'badge-ok' : info.status === 'skipped' ? 'badge-muted' : 'badge-err';
+          const shotLink = info.screenshot_url
+            ? `<a href="${escapeHtml(info.screenshot_url)}" target="_blank" style="color:var(--text); text-decoration:underline; font-size:12px;">Lihat Screenshot</a>`
+            : '';
+          const title = info.label ? `${info.label} (${(info.platform || '').toUpperCase()})` : key.toUpperCase();
+          return `
+            <div class="job-result-line">
+              <span class="badge ${rCls}">${escapeHtml(title)}: ${escapeHtml(info.status)}</span>
+              <span>${escapeHtml(info.message || '')}</span>
+              ${shotLink}
+            </div>
+          `;
+        }).join('');
+        const errLine = job.result?.error ? `<div class="job-result-line"><span class="badge badge-err">Error</span><span>${escapeHtml(job.result.error)}</span></div>` : '';
+        const archBadge = job.archived_name
+          ? `<div class="job-result-line"><span class="badge badge-ok">Arsip</span><span>published/${escapeHtml(job.archived_name)}</span></div>`
+          : '';
+        const waBadge = job.wa_notification
+          ? `<div class="job-result-line"><span class="badge ${job.wa_notification.ok ? 'badge-ok' : 'badge-warn'}">WA: ${job.wa_notification.ok ? 'Terkirim' : 'Gagal'}</span><span>${escapeHtml(job.wa_notification.message || '')}</span></div>`
+          : '';
+        const hasFailed = Object.values(results).some(v => v.status === 'error');
+        const retryBtn = hasFailed
+          ? `<button class="btn btn-outline btn-sm btn-retry-job" data-id="${escapeHtml(job.id)}">Retry Gagal</button>`
+          : '';
+        return `
+          <div class="job-row">
+            <div class="job-top">
+              <div><strong>${escapeHtml(job.filename)}</strong><span class="badge badge-muted" style="margin-left:8px;">${modeLabel}</span></div>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="muted mono">${formatDate(job.started_at)}</span>
+                <span class="badge ${badgeCls}">${escapeHtml(job.status)}</span>
+                ${retryBtn}
+                <button class="btn btn-ghost btn-sm btn-del-job" data-id="${escapeHtml(job.id)}">Hapus</button>
+              </div>
+            </div>
+            <div class="job-results">${lines || errLine}${archBadge}${waBadge}</div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.btn-retry-job').forEach(btn => {
+        btn.addEventListener('click', () => retryFailedJob(btn.dataset.id));
+      });
+
+      container.querySelectorAll('.btn-del-job').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await api(`/api/jobs/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+            await loadJobs();
+            toast('Entri history dihapus.');
+          } catch (err) { toast(err.message, true); }
+        });
+      });
+    }
+
+    function startJobPolling() {
+      if (state.pollTimer) return;
+      state.pollTimer = setInterval(loadJobs, 1200);
+    }
+
+    document.getElementById('btn-refresh-status').addEventListener('click', loadJobs);
+    document.getElementById('btn-refresh-jobs').addEventListener('click', loadJobs);
+    document.getElementById('history-filter-mode').addEventListener('change', renderHistory);
+    document.getElementById('history-filter-status').addEventListener('change', renderHistory);
+    document.getElementById('history-filter-account').addEventListener('change', renderHistory);
+    document.getElementById('history-filter-search').addEventListener('input', renderHistory);
+
+    // ── Folder / Google Drive Auto-Sync (#2) ───────────────────────────────
+    let _syncSavedQueueId = '';
+
+    function renderSyncQueueOptions() {
+      const sel = document.getElementById('sync-queue-id');
+      if (!sel) return;
+      const queues = state.schedules.filter(s => s.schedule_type === 'queue');
+      const cur = sel.value || _syncSavedQueueId || '';
+      sel.innerHTML = '<option value="">-- Hanya masuk Inbox (tidak otomatis dijadwalkan) --</option>' +
+        queues.map(q => `<option value="${escapeHtml(q.id)}" ${q.id === cur ? 'selected' : ''}>${escapeHtml(q.queue_name || q.id)} (${(q.queue_files || []).length} file)</option>`).join('');
+    }
+
+    async function loadSyncSettings() {
+      const cfg = await api('/api/sync/settings');
+      document.getElementById('sync-enabled').checked = !!cfg.enabled;
+      document.getElementById('sync-watch-folder').value = cfg.watch_folder || '';
+      document.getElementById('sync-action-mode').value = cfg.action_mode || 'copy';
+      _syncSavedQueueId = cfg.auto_queue_schedule_id || '';
+      renderSyncQueueOptions();
+      const badge = document.getElementById('sync-status-badge');
+      if (cfg.last_error) {
+        badge.className = 'badge badge-err';
+        badge.textContent = 'Error Folder';
+      } else if (cfg.enabled) {
+        badge.className = 'badge badge-ok';
+        badge.textContent = `✓ Aktif (${cfg.total_synced || 0} file)`;
+      } else {
+        badge.className = 'badge badge-muted';
+        badge.textContent = 'Nonaktif';
+      }
+      const info = document.getElementById('sync-last-info');
+      if (cfg.last_error) {
+        info.textContent = `Error: ${cfg.last_error}`;
+      } else if (cfg.last_sync_at) {
+        info.textContent = `Terakhir cek: ${formatDate(cfg.last_sync_at)} • Total tersinkron: ${cfg.total_synced || 0} file`;
+      } else {
+        info.textContent = 'Belum pernah sinkronisasi.';
+      }
+    }
+
+    document.getElementById('btn-save-sync').addEventListener('click', async () => {
+      try {
+        await api('/api/sync/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: document.getElementById('sync-enabled').checked,
+            watch_folder: document.getElementById('sync-watch-folder').value.trim(),
+            action_mode: document.getElementById('sync-action-mode').value,
+            auto_queue_schedule_id: document.getElementById('sync-queue-id').value,
+          }),
+        });
+        await loadSyncSettings();
+        toast('Pengaturan Auto-Sync Folder disimpan.');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('btn-sync-now').addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'Menyinkronkan...';
+      try {
+        await api('/api/sync/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: document.getElementById('sync-enabled').checked,
+            watch_folder: document.getElementById('sync-watch-folder').value.trim(),
+            action_mode: document.getElementById('sync-action-mode').value,
+            auto_queue_schedule_id: document.getElementById('sync-queue-id').value,
+          }),
+        });
+        const res = await api('/api/sync/run-now', { method: 'POST' });
+        await Promise.all([loadSyncSettings(), loadVideos(true), loadSchedules()]);
+        toast(res.message || 'Sinkronisasi selesai.', !res.ok);
+      } catch (err) { toast(err.message, true); }
+      finally {
+        btn.disabled = false;
+        btn.textContent = 'Sinkronkan Sekarang';
+      }
+    });
+    document.getElementById('btn-cleanup-logs').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/logs/cleanup', { method: 'POST' });
+        toast(`Pembersihan selesai: ${res.deleted_count} screenshot lama dihapus (sisa ${res.remaining_count}).`);
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('btn-clear-history').addEventListener('click', async () => {
+      if (!(await confirmDialog({
+        title: 'Bersihkan History',
+        message: 'Hapus seluruh arsip history upload? Tindakan ini tidak bisa dibatalkan.',
+        confirmText: 'Ya, Bersihkan',
+        destructive: true,
+      }))) return;
+      try {
+        await api('/api/jobs', { method: 'DELETE' });
+        await loadJobs();
+        toast('History upload dibersihkan.');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    // ── Custom In-App Confirm Dialog (replaces native browser alert/confirm) ──
+    function confirmDialog({ title = 'Konfirmasi', message = '', confirmText = 'Lanjutkan', cancelText = 'Batal', destructive = false } = {}) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        const titleEl = document.getElementById('confirm-modal-title');
+        const msgEl = document.getElementById('confirm-modal-msg');
+        const okBtn = document.getElementById('confirm-modal-ok');
+        const cancelBtn = document.getElementById('confirm-modal-cancel');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        okBtn.textContent = confirmText;
+        cancelBtn.textContent = cancelText;
+        okBtn.style.background = destructive ? '#DC2626' : 'var(--primary)';
+        okBtn.style.color = '#FAFAFA';
+        okBtn.style.borderColor = destructive ? '#DC2626' : 'var(--primary)';
+
+        const cleanup = (val) => {
+          modal.style.display = 'none';
+          okBtn.removeEventListener('click', onOk);
+          cancelBtn.removeEventListener('click', onCancel);
+          modal.removeEventListener('click', onBackdrop);
+          document.removeEventListener('keydown', onKey);
+          resolve(val);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+        const onBackdrop = (e) => { if (e.target === modal) cleanup(false); };
+        const onKey = (e) => {
+          if (e.key === 'Escape') cleanup(false);
+          else if (e.key === 'Enter') cleanup(true);
+        };
+
+        okBtn.addEventListener('click', onOk);
+        cancelBtn.addEventListener('click', onCancel);
+        modal.addEventListener('click', onBackdrop);
+        document.addEventListener('keydown', onKey);
+        modal.style.display = 'flex';
+        okBtn.focus();
+      });
+    }
+
+    // ── Security / PIN / LAN & Post Preview ────────────────────────────────
+    async function loadSecuritySettings() {
+      try {
+        const res = await fetch('/api/auth/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        const lanEl = document.getElementById('sec-lan-urls');
+        if (lanEl) {
+          lanEl.textContent = (st.lan_urls && st.lan_urls.length)
+            ? st.lan_urls.join('   •   ')
+            : 'http://127.0.0.1:8080 (jalankan start_dashboard.bat untuk akses LAN/Tailscale)';
+        }
+        const pinCb = document.getElementById('sec-pin-enabled');
+        if (pinCb) pinCb.checked = !!st.enabled;
+        const hrsEl = document.getElementById('sec-session-hours');
+        if (hrsEl) hrsEl.value = String(st.auto_session_check_hours ?? 6);
+        const dedupeCb = document.getElementById('sec-dedupe-story');
+        if (dedupeCb) dedupeCb.checked = st.dedupe_meta_story !== false;
+        const sumEl = document.getElementById('sec-session-summary');
+        if (sumEl) {
+          sumEl.textContent = st.last_session_summary
+            ? `Cek terakhir: ${st.last_session_summary}`
+            : `Auto-cek sesi tiap ${st.auto_session_check_hours || 6} jam`;
+        }
+        const overlay = document.getElementById('pin-lock-overlay');
+        if (overlay) {
+          overlay.style.display = (st.enabled && !st.authenticated) ? 'flex' : 'none';
+        }
+        return st;
+      } catch (_) {}
+    }
+
+    document.getElementById('btn-save-security')?.addEventListener('click', async () => {
+      try {
+        const res = await api('/api/auth/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            enabled: document.getElementById('sec-pin-enabled').checked,
+            pin: document.getElementById('sec-pin-input').value.trim() || null,
+            auto_session_check_hours: parseInt(document.getElementById('sec-session-hours').value, 10),
+            dedupe_meta_story: document.getElementById('sec-dedupe-story').checked,
+          }),
+        });
+        document.getElementById('sec-pin-input').value = '';
+        await loadSecuritySettings();
+        toast('Pengaturan keamanan, PIN & cek sesi disimpan.');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('btn-unlock-pin')?.addEventListener('click', async () => {
+      const pinVal = document.getElementById('pin-unlock-input').value.trim();
+      const errEl = document.getElementById('pin-unlock-err');
+      try {
+        const res = await fetch('/api/auth/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: pinVal }),
+        });
+        if (!res.ok) {
+          errEl.textContent = 'PIN salah. Coba lagi.';
+          return;
+        }
+        errEl.textContent = '';
+        document.getElementById('pin-lock-overlay').style.display = 'none';
+        location.reload();
+      } catch (e) { errEl.textContent = e.message; }
+    });
+
+    function openPostPreviewModal() {
+      const checkedIds = [...document.querySelectorAll('#studio-account-chips input[type="checkbox"]:checked')].map(el => el.value);
+      if (!checkedIds.length) {
+        toast('Centang minimal 1 akun target terlebih dahulu.', true);
+        return;
+      }
+      const imgEl = document.getElementById('image-preview');
+      const vidEl = document.getElementById('video-preview');
+      const isImg = imgEl && imgEl.style.display !== 'none' && imgEl.src;
+      const mediaSrc = isImg ? imgEl.src : (vidEl ? vidEl.src : '');
+      const hasIgStory = checkedIds.some(id => (state.accounts.find(a => a.id === id) || {}).platform === 'ig_story');
+      const dedupeOn = document.getElementById('sec-dedupe-story')?.checked !== false;
+
+      const body = document.getElementById('preview-modal-body');
+      body.innerHTML = checkedIds.map(id => {
+        const acc = state.accounts.find(a => a.id === id) || { label: id, platform: 'facebook' };
+        const plat = acc.platform;
+        const capEl = document.getElementById(`cap-acc-${id}`);
+        const cap = capEl ? capEl.value.trim() : '';
+        const isStory = plat === 'ig_story' || plat === 'fb_story';
+        const willDedupe = plat === 'fb_story' && hasIgStory && dedupeOn && isImg;
+
+        let previewMediaHtml = '';
+        if (mediaSrc) {
+          if (isStory) {
+            previewMediaHtml = `<div style="aspect-ratio:9/16; max-height:300px; margin:0 auto 10px auto; background:#121418; border-radius:10px; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:10px; overflow:hidden;">
+              ${isImg ? `<img src="${mediaSrc}" style="max-width:100%; max-height:76%; object-fit:contain; border-radius:4px;" />` : `<div class="muted" style="color:#a1a1aa;">Video Story 9:16</div>`}
+              ${cap ? `<div style="margin-top:10px; font-size:11px; color:#f4f4f5; text-align:center; line-height:1.35;">${escapeHtml(cap.slice(0, 140))}</div>` : ''}
+            </div>`;
+          } else if (isImg) {
+            previewMediaHtml = `<div style="background:#121418; border-radius:6px; overflow:hidden; margin-bottom:10px; text-align:center;">
+              <img src="${mediaSrc}" style="max-width:100%; max-height:190px; object-fit:contain; display:inline-block;" />
+            </div>`;
+          }
+        }
+
+        const cutoff = plat === 'instagram' ? 125 : (plat === 'linkedin' ? 210 : (plat === 'threads' ? 300 : 240));
+        const shownCap = cap.length > cutoff
+          ? `${escapeHtml(cap.slice(0, cutoff))}<span style="color:var(--text-muted);">... selengkapnya</span>`
+          : (cap ? escapeHtml(cap) : '<span class="muted">(Tanpa caption)</span>');
+
+        return `<div style="border:1px solid var(--border); border-radius:8px; padding:14px; background:var(--surface);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:13px;">${escapeHtml(acc.label)}</strong>
+            <span class="muted mono">${plat.toUpperCase()} · ${cap.length} kar</span>
+          </div>
+          ${willDedupe ? `<div style="padding:8px 10px; margin-bottom:10px; border-radius:6px; background:var(--warn-bg); color:var(--warn-text); font-size:12px;">Anti-Double aktif: FB Story dilewati otomatis karena IG Story sudah sinkron ke FB Story.</div>` : ''}
+          ${previewMediaHtml}
+          ${!isStory ? `<div style="font-size:12.5px; white-space:pre-wrap; line-height:1.45; color:var(--text);">${shownCap}</div>` : `<div class="muted" style="text-align:center;">Rasio 9:16 otomatis dipad tanpa crop</div>`}
+        </div>`;
+      }).join('');
+      document.getElementById('preview-modal').style.display = 'flex';
+    }
+
+    const closePreviewModal = () => {
+      const m = document.getElementById('preview-modal');
+      if (m) m.style.display = 'none';
+    };
+    document.getElementById('btn-preview-post')?.addEventListener('click', openPostPreviewModal);
+    document.getElementById('btn-close-preview')?.addEventListener('click', closePreviewModal);
+    document.getElementById('preview-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'preview-modal') closePreviewModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePreviewModal();
+    });
+
+    // ── Boot ───────────────────────────────────────────────────────────────
+    (async function init() {
+      try {
+        const sec = await loadSecuritySettings();
+        if (sec && sec.enabled && !sec.authenticated) return;
+        await Promise.all([
+          loadNotifications(),
+          loadAISettings(),
+          loadAccounts(),
+          loadPublished(),
+          loadTemplates(),
+          loadSchedules(),
+          loadSyncSettings(),
+          loadJobs(),
+        ]);
+        await loadVideos(false);
+      } catch (err) {
+        toast(`Gagal memuat dashboard: ${err.message}`, true);
+      }
+    })();
+  </script>
+</body>
+</html>

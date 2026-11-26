@@ -1,0 +1,44 @@
+# Environment & Secrets
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials.json
+tokens.json
+
+# n8n Local Data & Browser Sessions
+.n8n/
+.n8n_data/
+n8n_data/
+node_modules/
+browser_profile/
+browser_profiles/
+published/
+logs/
+
+# Video Inbox & Temporary Media
+inbox/*
+!inbox/.gitkeep
+config/captions.json
+config/caption_templates.json
+config/profiles.json
+config/accounts_registry.json
+config/notifications.json
+config/schedules.json
+config/ai_settings.json
+config/sync_settings.json
+config/security.json
+config/accounts.json
+temp/
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# OS & Logs
+*.log
+.DS_Store
+Thumbs.db
